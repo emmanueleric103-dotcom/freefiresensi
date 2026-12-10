@@ -6,7 +6,7 @@ compatibility_flags = ["nodejs_compat"]
 # --- Static frontend (Wrangler 4 syntax) ---
 # run_worker_first = Worker runs ONLY for /api/*, Cloudflare serves /public/* automatically.
 # This fixes: "Could not detect a directory containing static files"
-assets = { directory = "./public", binding = "ASSETS", run_worker_first = ["/api/*"] }
+assets = { directory = "./public", binding = "ASSETS", run_worker_first = true }
 
 # --- D1 Permanent Database ---
 # Replace database_id after you create D1. Redeploying never wipes D1.
