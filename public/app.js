@@ -1,6 +1,5 @@
 
-// HEFGE Frontend - DESIGN ONLY rebuild + AUTH FIX. Engine, Paystack, APIs unchanged.
-// All prices from /api/products, all payment verification server-side.
+// HEFGE Frontend - DESIGN ONLY + AUTH FIX + STALE-TOKEN CHECKOUT FIX. Engine, Paystack, APIs unchanged.
 const app=document.getElementById('app');
 const token=()=>localStorage.getItem('hefge_token');
 const adminToken=()=>localStorage.getItem('hefge_admin_token');
@@ -80,6 +79,13 @@ function customize(){
   <div id="preview" style="margin-top:14px"></div></div>
   <div id="checkoutBox" style="margin-top:14px"></div><p id="authMsg" class="muted small" style="margin-top:10px"></p>`;
   restoreDraft();
+  api('/api/me/orders').then(({status, data})=>{
+    if(status===401 || (data && /sign in|unauthorized|expired/i.test(data.error||''))){
+      localStorage.removeItem('hefge_token'); updateAuthBtn();
+      const m=document.getElementById('authMsg'); if(m) m.innerHTML='<b style="color:#FDE68A">Session expired - please sign in again. Your form is saved.</b>';
+      saveDraft();
+    }
+  }).catch(()=>{});
   const _am=document.getElementById('authMsg'); if(_am){ _am.innerHTML = token() ? '\u2705 Signed in \u2014 your details are saved. Tap Continue to checkout.' : 'Not signed in yet \u2014 fill the form, tap Continue, sign in, and your details will be kept.'; }
   ['manu','model','ram','refresh','dpi','fingers','style','weapon','drag','fire'].forEach(id=>{ const el=document.getElementById(id); if(el) el.addEventListener('input', saveDraft); });
   api('/api/products').then(({data})=>{
@@ -107,7 +113,21 @@ function customize(){
   async function checkout(productId){
     const input=collect();
     const o=await api('/api/orders',{method:'POST', body:JSON.stringify({product_id:productId, device_input:input})});
-    if(!o.data.ok){ alert(o.data.error||'Order failed'); return; }
+    if(!o.data.ok){
+      const msg=(o.data.error||'Order failed');
+      const isAuth = /sign in|unauthorized|expired|invalid token|no token/i.test(msg) || o.status===401;
+      const box=document.getElementById('checkoutBox');
+      if(isAuth){
+        localStorage.removeItem('hefge_token'); updateAuthBtn();
+        saveDraft(); localStorage.setItem('hefge_return_to', '#/customize?product='+productId);
+        if(box) box.innerHTML='<div class="card" style="border-color:#FDE68A"><b>Session expired</b><p class="muted">Your saved sign-in was rejected by the server (expired or old). Your form is saved. Please sign in again - you will come back here automatically.</p></div>';
+        const m=document.getElementById('authMsg'); if(m) m.innerHTML='<b style="color:#FDE68A">Session expired - please sign in again. Your form is saved.</b>';
+        setTimeout(()=>{ location.hash='#/account'; }, 900);
+        return;
+      }
+      if(box) box.innerHTML='<div class="card"><b>Checkout failed</b><p class="muted">'+esc(msg)+'</p></div>';
+      return;
+    }
     const order=o.data.order; document.getElementById('checkoutBox').innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><span class="pill">Step 2 \u2022 Review &amp; Pay</span><h3 style="margin:8px 0 4px">Review your order</h3><p>${esc(order.product_name)} \u2014 <b>\u20a6${order.price_naira.toLocaleString()}</b></p><p class="muted small">Order ${esc(order.id)} \u2022 Status ${esc(order.status)}</p></div><div style="text-align:right"><div class="price">\u20a6${order.price_naira.toLocaleString()}</div></div></div><button class="btn full" id="payBtn" style="margin-top:14px">Pay with Paystack \u2192</button><p id="payMsg" class="muted small" style="text-align:center;margin-top:8px">Secure checkout on Paystack \u2022 Card, bank, USSD or transfer</p></div>`;
     document.getElementById('payBtn').onclick=async()=>{
       const p=await api('/api/payments/initiate',{method:'POST', body:JSON.stringify({order_id:order.id})});
@@ -137,7 +157,7 @@ function account(){
   });
   api('/api/me/results').then(({data})=>{
     const results=data.results||[]; const sr=document.getElementById('statResults'); if(sr) sr.textContent=results.length;
-    document.getElementById('results').innerHTML=results.map(r=>{ const s=r.settings_json; return `<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>${esc(r.profile_name)}</b><p class="muted small" style="margin:2px 0 0">${esc(r.created_at)} \u2022 ${esc(r.engine_version)}</p></div><button class="btn small ghost" onclick="navigator.clipboard.writeText(JSON.stringify(${JSON.stringify(JSON.stringify(s)).replace(/"/g,'&quot;')}));alert('Copied')">Copy settings</button></div><div class="spec-grid" style="margin-top:12px">${[['General',s.general],['Red Dot',s.red_dot],['2X',s.scope_2x],['4X',s.scope_4x],['Sniper',s.sniper],['Free Look',s.free_look]].map(([k,v])=>`<div class="spec"><label>${k}</label><b>${v}</b></div>`).join('')}</div><p class="muted small">Fire ${s.fire_button_size} \u2022 DPI ${s.dpi_recommended} \u2022 ${esc(s.hud_recommendation||'')}</p></div>` }).join('')||'<div class="empty"><div class="empty-icon">\ud83c\udfaf</div><h3>No paid results yet</h3><p>Paid results appear here after verified payment.</p><a class="btn" href="#/customize">Get my profile \u2192</a></div>';
+    document.getElementById('results').innerHTML=results.map(r=>{ const s=r.settings_json; return `<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>${esc(r.profile_name)}</b><p class="muted small" style="margin:2px 0 0">${esc(r.created_at)} \u2022 ${esc(r.engine_version)}</p></div><button class="btn small ghost" onclick="navigator.clipboard.writeText(JSON.stringify(${JSON.stringify(JSON.stringify(s)).replace(/"/g,'&quot;')}))">Copy settings</button></div><div class="spec-grid" style="margin-top:12px">${[['General',s.general],['Red Dot',s.red_dot],['2X',s.scope_2x],['4X',s.scope_4x],['Sniper',s.sniper],['Free Look',s.free_look]].map(([k,v])=>`<div class="spec"><label>${k}</label><b>${v}</b></div>`).join('')}</div><p class="muted small">Fire ${s.fire_button_size} \u2022 DPI ${s.dpi_recommended} \u2022 ${esc(s.hud_recommendation||'')}</p></div>` }).join('')||'<div class="empty"><div class="empty-icon">\ud83c\udfaf</div><h3>No paid results yet</h3><p>Paid results appear here after verified payment.</p><a class="btn" href="#/customize">Get my profile \u2192</a></div>';
   });
 }
 function admin(){
