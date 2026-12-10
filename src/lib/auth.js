@@ -2,7 +2,7 @@
 const enc=new TextEncoder();
 function b64url(buf){return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 function b64dec(s){s=s.replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4)s+='='; return Uint8Array.from(atob(s),c=>c.charCodeAt(0));}
-export async function hashPassword(pw,saltHex){const salt=saltHex?b64dec(saltHex):crypto.getRandomValues(new Uint8Array(16)); const key=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']); const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:120000,hash:'SHA-256'},key,256); return {hash:b64url(bits),salt:b64url(salt)};}
+export async function hashPassword(pw,saltHex){const salt=saltHex?b64dec(saltHex):crypto.getRandomValues(new Uint8Array(16)); const key=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']); const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:60000,hash:'SHA-256'},key,256); return {hash:b64url(bits),salt:b64url(salt)};}
 export async function verifyPassword(pw,hash,salt){const h=await hashPassword(pw,salt); return h.hash===hash;}
 export function randomId(p='hefge_'){const a=crypto.getRandomValues(new Uint8Array(16)); return p+[...a].map(b=>b.toString(16).padStart(2,'0')).join('');}
 export async function signJWT(payload,secret,expSec=86400){const h=b64url(enc.encode(JSON.stringify({alg:'HS256',typ:'JWT'}))); const now=Math.floor(Date.now()/1000); const p=b64url(enc.encode(JSON.stringify({...payload,iat:now,exp:now+expSec}))); const key=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']); const sig=await crypto.subtle.sign('HMAC',key,enc.encode(h+'.'+p)); return h+'.'+p+'.'+b64url(sig);}
