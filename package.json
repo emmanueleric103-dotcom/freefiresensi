@@ -13,6 +13,6 @@
     "db:seed": "wrangler d1 execute hefge-sensitivity-lab-db --remote --file=./migrations/0002_seed.sql"
   },
   "devDependencies": {
-    "wrangler": "^3.99.0"
+    "wrangler": "^4.0.0"
   }
 }
