@@ -1,0 +1,38 @@
+HEFGE Sensitivity Lab - PayShark Setup (DO NOT PASTE LIVE SECRETS IN CHAT)
+========================================================
+
+WHERE TO PASTE (Cloudflare Dashboard only):
+  Cloudflare Dashboard > Workers & Pages > freefiresensi > Settings > Variables
+  - Under Secrets, add these 4 (TEST first):
+    PAYSHARK_TEST_PUBLIC_KEY
+    PAYSHARK_TEST_SECRET
+    PAYSHARK_API_BASE_URL_TEST
+    PAYSHARK_WEBHOOK_SECRET_TEST
+  - Under Variables (not secret):
+    PAYSHARK_MODE = test
+
+WHERE TO GET THEM:
+  PayShark Dashboard > Developers / API Keys
+  - Copy TEST keys first. Never use LIVE until test payment works end-to-end.
+  - Base URL is in PayShark docs, e.g. https://api.payshark... (copy exact from docs)
+
+WHAT IS STILL MISSING (why checkout still says DOCS_MISSING):
+  Keys alone are NOT enough. The code must know PayShark's exact endpoints.
+  Paste ONE of these (no secrets):
+  1. Link to official PayShark API docs page
+  2. OR screenshot / copy of:
+     - Create checkout endpoint: POST {base}/... + example request JSON + example response JSON
+     - Verify endpoint: GET {base}/... + how to check status
+     - Webhook: header name for signature + how to verify signature
+  Once you paste that, the checkout endpoint can be implemented safely.
+  Do NOT invent endpoints - wrong endpoint = failed payments + scam complaints.
+
+HOW TO CHECK AFTER YOU PASTE KEYS:
+  1. Deploy, go to Admin > Payments tab (or Admin > Overview)
+  2. It will list exactly which keys are missing.
+  3. When all 4 show as set, checkout will still say DOCS_MISSING until docs are supplied.
+  4. After docs supplied + code updated, do a TEST payment with PayShark test card, verify History unlocks.
+
+NEVER:
+  - Never paste live secret keys in this chat, WhatsApp, or GitHub.
+  - Never set PAYSHARK_MODE=live until test payment + verify + webhook all pass.

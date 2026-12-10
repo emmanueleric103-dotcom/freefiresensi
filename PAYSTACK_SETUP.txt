@@ -1,0 +1,37 @@
+HEFGE Sensitivity Lab - Paystack Setup (LIVE ONLY)
+====================================================
+No test mode. Live only.
+
+WHERE TO PASTE KEYS (Cloudflare - same screen you showed):
+  Cloudflare Dashboard > Workers & Pages > freefiresensi > Settings > Variables and secrets
+
+  Add these 3 entries in that box:
+    1) Type = Secret | Name = PAYSTACK_LIVE_SECRET_KEY | Value = Live Secret Key (sk_live_...)
+    2) Type = Secret | Name = PAYSTACK_LIVE_PUBLIC_KEY | Value = Live Public Key (pk_live_...)
+    3) Type = Variable | Name = PAYSTACK_MODE | Value = live
+
+  Do NOT add test keys. Mode is live.
+
+WHERE TO GET THEM:
+  Paystack Dashboard > Settings > API Keys & Webhooks > API Configuration - Live Mode (top box)
+  Copy Live Secret Key + Live Public Key. Do NOT paste full secret keys in chat.
+
+WHERE TO PASTE CALLBACK + WEBHOOK URLS (in Paystack Dashboard - Live Mode):
+    Live Callback URL = https://freefiresensitivity.hefge.cloud/api/payments/callback
+    Live Webhook URL  = https://freefiresensitivity.hefge.cloud/api/payments/webhook/paystack
+  Click Save changes.
+
+HOW IT WORKS:
+  Server -> POST https://api.paystack.co/transaction/initialize (Bearer sk_live_...)
+  Server -> GET https://api.paystack.co/transaction/verify/:reference - fulfil ONLY if data.status==success AND amount matches
+  Webhook -> POST /api/payments/webhook/paystack - header x-paystack-signature = HMAC-SHA512(raw body, sk_live_...)
+
+AFTER ADDING:
+  Deployments > Redeploy / Retry deployment -> wait for Success
+  Admin > Payments tab should say: mode live, configured Yes, missing none
+  Then buy once yourself with real card to confirm History shows your profile. That is a real charge.
+
+NEVER:
+  - Never call Paystack from browser with secret key - only Worker uses secret key
+  - Never trust ?status=success alone - code always re-verifies with Paystack
+  - Never paste live secret keys in chat, WhatsApp, GitHub, or screenshots

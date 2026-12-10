@@ -1,0 +1,26 @@
+name = "freefiresensi"  # MUST match Worker name in Cloudflare Dashboard (from log: CI expected "freefiresensi")
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+# --- Static frontend (Wrangler 3 + 4 compatible) ---
+# run_worker_first = true = Worker runs first, serves /public/* via ASSETS binding in code.
+# Wrangler 3 rejects ["/api/*"], Wrangler 4 accepts both. true works on both.
+# This fixes: "Could not detect a directory containing static files"
+assets = { directory = "./public", binding = "ASSETS", run_worker_first = true }
+
+# --- D1 Permanent Database ---
+# Replace database_id after you create D1. Redeploying never wipes D1.
+[[d1_databases]]
+binding = "DB"
+database_name = "hefge-sensitivity-lab-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"  # <-- PASTE REAL ID HERE - see FIX_D1.md, placeholder WILL fail with code 10021
+migrations_dir = "migrations"
+
+[vars]
+APP_NAME = "HEFGE Sensitivity Lab"
+APP_URL = "https://hefge.cloud"
+PAYSTACK_MODE = "test"  # test = sk_test_/pk_test_, live = sk_live_/pk_live_
+CURRENCY = "NGN"
+
+# Secrets via: wrangler secret put JWT_SECRET etc. NEVER put real values here.

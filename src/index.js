@@ -72,30 +72,18 @@ async function handleApi(req, env, url, path){
     return json({ok:true, products:(r.results||[]).map(p=>({...p, features_json: JSON.parse(p.features_json||'[]'), price_naira: p.price_kobo/100}))});
   }
 
-  // Devices - public presets from DB
-  if(path==='/api/devices' && method==='GET'){
-    const r = await env.DB.prepare('SELECT manufacturer, model, ram_gb, refresh_rate, base_dpi FROM device_profiles WHERE is_active=1 ORDER BY manufacturer, model').all();
-    return json({ok:true, devices: r.results||[]});
-  }
-
   // Engine preview - deterministic, rate-limited, does NOT unlock paid result
   if(path==='/api/engine/calculate' && method==='POST'){
     const ip = req.headers.get('CF-Connecting-IP')||'local';
     if(!(await rateLimit(env, 'engine:'+ip, 30, 60))) return err('Too many requests. Try again in a minute.', 429, 'RATE_LIMITED');
     const body = await req.json().catch(()=>({}));
-    const cs = body.current_sensitivity||{};
-    const cleanCur = (v)=>{ const n=Number(v); if(v===''||v==null||isNaN(n)) return null; return Math.max(0, Math.min(200, Math.round(n))); };
     const input = {
       manufacturer: cleanStr(body.manufacturer,80), model: cleanStr(body.model,80),
       ram_gb: num(body.ram_gb,4,1,32), refresh_rate: num(body.refresh_rate,60,30,240),
       dpi: num(body.dpi,400,120,1200), fingers: cleanStr(body.fingers||'2',2),
       fire_button_size: num(body.fire_button_size,52,30,80),
       play_style: cleanStr(body.play_style||'balanced',20), weapon_category: cleanStr(body.weapon_category||'all',20),
-      drag_preference: cleanStr(body.drag_preference||'balanced',20),
-      screen_size_inches: body.screen_size_inches ? Number(body.screen_size_inches) : null,
-      resolution_width: body.resolution_width ? Number(body.resolution_width) : null,
-      resolution_height: body.resolution_height ? Number(body.resolution_height) : null,
-      current_sensitivity: { general: cleanCur(cs.general), red_dot: cleanCur(cs.red_dot), scope_2x: cleanCur(cs.scope_2x), scope_4x: cleanCur(cs.scope_4x), sniper: cleanCur(cs.sniper), free_look: cleanCur(cs.free_look), fire_button_size: cs.fire_button_size===''||cs.fire_button_size==null?null:Number(cs.fire_button_size) }
+      drag_preference: cleanStr(body.drag_preference||'balanced',20)
     };
     let device=null;
     if(input.manufacturer && input.model){
