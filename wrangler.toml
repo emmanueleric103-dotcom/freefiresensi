@@ -3,8 +3,9 @@ main = "src/index.js"
 compatibility_date = "2025-01-01"
 compatibility_flags = ["nodejs_compat"]
 
-# --- Static frontend (Wrangler 4 syntax) ---
-# run_worker_first = Worker runs ONLY for /api/*, Cloudflare serves /public/* automatically.
+# --- Static frontend (Wrangler 3 + 4 compatible) ---
+# run_worker_first = true = Worker runs first, serves /public/* via ASSETS binding in code.
+# Wrangler 3 rejects ["/api/*"], Wrangler 4 accepts both. true works on both.
 # This fixes: "Could not detect a directory containing static files"
 assets = { directory = "./public", binding = "ASSETS", run_worker_first = true }
 
