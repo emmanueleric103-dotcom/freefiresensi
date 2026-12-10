@@ -14,7 +14,7 @@ assets = { directory = "./public", binding = "ASSETS", run_worker_first = true }
 [[d1_databases]]
 binding = "DB"
 database_name = "hefge-sensitivity-lab-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"  # <-- PASTE REAL ID HERE - see FIX_D1.md, placeholder WILL fail with code 10021
+database_id = "4a0af271-9673-438d-9e27-98d7ce8be410"  # <-- PASTE REAL ID HERE - see FIX_D1.md, placeholder WILL fail with code 10021
 migrations_dir = "migrations"
 
 [vars]
