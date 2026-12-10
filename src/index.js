@@ -3,7 +3,7 @@
 import { calculateSensitivity } from './lib/engine.js';
 import { hashPassword, verifyPassword, randomId, signJWT, verifyJWT, getBearer } from './lib/auth.js';
 import { json, err, isEmail, cleanStr, num, rateLimit, audit, SEC_HEADERS } from './lib/security.js';
-import { createCheckout, verifyTransaction, verifyWebhookSignature, getPaysharkConfig, isConfigured } from './lib/payments/payshark.js';
+import { createCheckout, verifyTransaction, verifyWebhookSignature, getPaystackConfig, isConfigured } from './lib/payments/paystack.js';
 
 async function getParams(env){
   const rows = await env.DB.prepare('SELECT key, value_json FROM engine_params').all();
@@ -54,7 +54,7 @@ export default {
 async function handleApi(req, env, url, path){
   const method = req.method;
   // Health
-  if(path==='/api/health' && method==='GET') return json({ok:true, app:'HEFGE Sensitivity Lab', time:new Date().toISOString(), payshark_mode: (env.PAYSHARK_MODE||'test')});
+  if(path==='/api/health' && method==='GET') return json({ok:true, app:'HEFGE Sensitivity Lab', time:new Date().toISOString(), paystack_mode: (env.PAYSTACK_MODE||'live')});
   if(path==='/api/health/db' && method==='GET'){
     try{
       const tables = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all();
@@ -172,39 +172,63 @@ async function handleApi(req, env, url, path){
     if(!pay){
       const ref = 'HEFGE-'+Date.now().toString(36).toUpperCase()+'-'+crypto.getRandomValues(new Uint8Array(4)).reduce((a,c)=>a+c.toString(16).padStart(2,'0'),'').toUpperCase();
       const pid = randomId('pay_');
-      const cfg = getPaysharkConfig(env);
-      await env.DB.prepare('INSERT INTO payments (id,order_id,provider,mode,reference,amount_kobo,currency,status) VALUES (?,?,?,?,?,?,?,?)').bind(pid,order.id,'payshark',cfg.mode,ref,order.price_kobo,order.currency,'pending').run();
+      const cfg = getPaystackConfig(env);
+      await env.DB.prepare('INSERT INTO payments (id,order_id,provider,mode,reference,amount_kobo,currency,status) VALUES (?,?,?,?,?,?,?,?)').bind(pid,order.id,'paystack',cfg.mode,ref,order.price_kobo,order.currency,'pending').run();
       await env.DB.prepare('UPDATE orders SET payshark_reference=?, updated_at=datetime(\'now\') WHERE id=?').bind(ref,order.id).run();
       pay = {id:pid, reference:ref, mode:cfg.mode};
     }
-    const checkout = await createCheckout(env, {order, amountKobo:order.price_kobo, currency:order.currency, customerEmail:u.email, callbackUrl: (env.APP_URL||'https://hefge.cloud')+'/checkout/verify?reference='+pay.reference});
+    const baseUrl = new URL(req.url).origin;
+    const checkout = await createCheckout(env, {order: {...order, paystack_reference: pay.reference, reference: pay.reference}, amountKobo:order.price_kobo, currency:order.currency, customerEmail:u.email, callbackUrl: baseUrl+'/api/payments/callback?reference='+encodeURIComponent(pay.reference)});
     if(!checkout.ok){
-      // Do NOT mark paid. Return clear 501 so frontend shows "PayShark not yet connected - contact admin"
-      return json({ok:false, error:checkout.message, code:checkout.code, payshark_mode: pay.mode, reference: pay.reference, order_id: order.id, amount_kobo: order.price_kobo}, 501);
+      // Do NOT mark paid. Return clear 501 so frontend shows "Paystack not yet connected - contact admin"
+      return json({ok:false, error:checkout.message, code:checkout.code, paystack_mode: pay.mode, reference: pay.reference, order_id: order.id, amount_kobo: order.price_kobo}, 501);
     }
     return json({ok:true, checkout_url: checkout.checkout_url, reference: pay.reference});
   }
   if(path==='/api/payments/verify' && method==='GET'){
     const u = await requireUser(env, req); if(!u) return err('Sign in',401);
-    const ref = url.searchParams.get('reference')||'';
+    const ref = url.searchParams.get('reference')||url.searchParams.get('trxref')||'';
     const pay = await env.DB.prepare('SELECT * FROM payments WHERE reference=?').bind(ref).first();
     if(!pay) return err('Payment not found',404);
     const order = await env.DB.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').bind(pay.order_id, u.id).first();
     if(!order) return err('Order not found for this user',403);
-    // Always re-verify with gateway, never trust query param ?status=success
     const v = await verifyTransaction(env, ref);
-    if(!v.ok) return json({ok:false, error:v.message, code:v.code, payment:{reference:pay.reference, status:pay.status, mode:pay.mode}, order_status:order.status}, 501);
-    return json({ok:true, payment:pay, order});
+    if(!v.ok) return json({ok:false, error:v.message, code:v.code, status:v.status||null, payment:{reference:pay.reference, status:pay.status, mode:pay.mode}, order_status:order.status}, 200);
+    const f = await fulfillOrder(env, order, pay, v);
+    if(!f.ok && !f.alreadyPaid) return json({ok:false, error:f.error, payment:{reference:pay.reference, status:pay.status}, order_status:order.status}, 200);
+    const freshOrder = await env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(order.id).first();
+    const freshPay = await env.DB.prepare('SELECT * FROM payments WHERE id=?').bind(pay.id).first();
+    return json({ok:true, payment:freshPay, order:freshOrder, result: f.result||null});
   }
-  if(path==='/api/payments/webhook/payshark' && method==='POST'){
+  if(path==='/api/payments/callback' && method==='GET'){
+    const ref = url.searchParams.get('reference')||url.searchParams.get('trxref')||'';
+    const pay = await env.DB.prepare('SELECT * FROM payments WHERE reference=?').bind(ref).first();
+    if(!pay){ const base = new URL(req.url).origin; return Response.redirect(base+'/#/account?payment=not_found', 302); }
+    const order = await env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(pay.order_id).first();
+    const v = await verifyTransaction(env, ref);
+    if(v.ok && order) await fulfillOrder(env, order, pay, v);
+    const base = new URL(req.url).origin;
+    const ok = v.ok ? 'success' : 'failed';
+    return Response.redirect(base+'/#/account?payment='+ok+'&reference='+encodeURIComponent(ref), 302);
+  }
+  if((path==='/api/payments/webhook/paystack' || path==='/api/payments/webhook' || path==='/api/payments/webhook/payshark') && method==='POST'){
     const raw = await req.text();
     const sig = await verifyWebhookSignature(env, raw, req.headers);
-    if(!sig.valid){
-      await audit(env,'webhook',null,'webhook_rejected','payment_events',null,{reason:sig.reason});
-      return err('Invalid webhook signature',401,'INVALID_SIGNATURE');
-    }
-    // TODO: parse per official docs, use idempotency_key = provider_event_id, insert payment_events with UNIQUE constraint, update payment+order in transaction.
-    return json({ok:true, received:true});
+    if(!sig.valid){ await audit(env,'webhook',null,'webhook_rejected','payment_events',null,{reason:sig.reason}); return err('Invalid webhook signature',401,'INVALID_SIGNATURE'); }
+    let evt; try{ evt = JSON.parse(raw); }catch{ return err('Invalid JSON',400); }
+    const eventType = evt.event||''; const data = evt.data||{}; const ref = data.reference||'';
+    const idem = (evt.id ? String(evt.id) : '') + ':' + eventType + ':' + ref;
+    try{ await env.DB.prepare('INSERT INTO payment_events (id,payment_id,reference,event_type,provider,mode,signature_valid,payload_json,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?)').bind(randomId('evt_'), null, ref, eventType, 'paystack', (env.PAYSTACK_MODE||'live'), 1, raw, idem).run(); }catch(e){ if(String(e.message||e).includes('UNIQUE') || String(e.message||e).includes('unique')) return json({ok:true, received:true, duplicate:true}); }
+    if(eventType!=='charge.success') return json({ok:true, received:true, ignored:eventType});
+    if(!ref) return json({ok:true, received:true, ignored:'no_reference'});
+    const pay = await env.DB.prepare('SELECT * FROM payments WHERE reference=?').bind(ref).first();
+    if(!pay) return json({ok:true, received:true, ignored:'payment_not_found'});
+    const order = await env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(pay.order_id).first();
+    if(!order) return json({ok:true, received:true, ignored:'order_not_found'});
+    const v = await verifyTransaction(env, ref);
+    if(!v.ok) return json({ok:true, received:true, verify_failed:v.message});
+    await fulfillOrder(env, order, pay, v);
+    return json({ok:true, received:true, fulfilled:true});
   }
 
   // Support
@@ -251,7 +275,7 @@ async function handleApi(req, env, url, path){
     const counts = await env.DB.prepare("SELECT status, COUNT(*) as c FROM orders GROUP BY status").all();
     const cust = await env.DB.prepare("SELECT COUNT(*) as c FROM users").first();
     const recent = await env.DB.prepare("SELECT * FROM orders ORDER BY created_at DESC LIMIT 10").all();
-    return json({ok:true, overview:{total_revenue_kobo:rev?.total||0, today_revenue_kobo:today?.today||0, total_orders:rev?.orders||0, by_status:counts.results||[], total_customers:cust?.c||0, recent_orders:recent.results||[], payshark_mode: env.PAYSHARK_MODE||'test', payshark_configured: isConfigured(getPaysharkConfig(env))}});
+    return json({ok:true, overview:{total_revenue_kobo:rev?.total||0, today_revenue_kobo:today?.today||0, total_orders:rev?.orders||0, by_status:counts.results||[], total_customers:cust?.c||0, recent_orders:recent.results||[], paystack_mode: env.PAYSTACK_MODE||'live', paystack_configured: isConfigured(getPaystackConfig(env))}});
   }
   if(path==='/api/admin/orders' && method==='GET'){
     const a = await requireAdmin(env, req); if(!a) return err('Admin only',403);
@@ -279,7 +303,7 @@ async function handleApi(req, env, url, path){
   }
   if(path==='/api/admin/config/payment' && method==='GET'){
     const a = await requireAdmin(env, req); if(!a) return err('Admin only',403);
-    const cfg = getPaysharkConfig(env);
+    const cfg = getPaystackConfig(env);
     // NEVER return secrets - only masked status
     return json({ok:true, config:{mode:cfg.mode, configured:isConfigured(cfg), public_key_masked: cfg.publicKey ? '****'+cfg.publicKey.slice(-4) : null, base_url_set: !!cfg.baseUrl, note:'Secrets live in Cloudflare Secrets (wrangler secret), never in DB or frontend. To change, use wrangler secret put or Dashboard > Workers > Settings.'}});
   }

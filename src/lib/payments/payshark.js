@@ -1,7 +1,2 @@
-// PayShark Adapter - INTENTIONALLY INCOMPLETE until OFFICIAL docs provided.
-// DO NOT INVENT endpoints/params/webhook format. See docs/PAYSHARK_INTEGRATION.md
-export function getPaysharkConfig(env){const mode=(env.PAYSHARK_MODE||'test').toLowerCase(); if(mode==='live') return {mode,publicKey:env.PAYSHARK_LIVE_PUBLIC_KEY||'',secret:env.PAYSHARK_LIVE_SECRET||'',webhookSecret:env.PAYSHARK_WEBHOOK_SECRET_LIVE||'',baseUrl:env.PAYSHARK_API_BASE_URL_LIVE||''}; return {mode:'test',publicKey:env.PAYSHARK_TEST_PUBLIC_KEY||'',secret:env.PAYSHARK_TEST_SECRET||'',webhookSecret:env.PAYSHARK_WEBHOOK_SECRET_TEST||'',baseUrl:env.PAYSHARK_API_BASE_URL_TEST||''};}
-export function isConfigured(cfg){return !!(cfg.secret&&cfg.baseUrl&&cfg.publicKey);}
-export async function createCheckout(env,{order,amountKobo,currency,customerEmail,callbackUrl}){const cfg=getPaysharkConfig(env); if(!isConfigured(cfg)) return {ok:false,code:'PAYSHARK_NOT_CONFIGURED',message:'PayShark not configured. Admin must add official credentials. See docs/PAYSHARK_INTEGRATION.md'}; return {ok:false,code:'PAYSHARK_DOCS_MISSING',message:'PayShark docs not yet supplied - checkout endpoint not implemented. Provide official PayShark API docs to enable.'};}
-export async function verifyTransaction(env,reference){const cfg=getPaysharkConfig(env); if(!isConfigured(cfg)) return {ok:false,code:'PAYSHARK_NOT_CONFIGURED',message:'PayShark not configured'}; return {ok:false,code:'PAYSHARK_DOCS_MISSING',message:'Verification endpoint not implemented until official PayShark docs supplied.'};}
-export async function verifyWebhookSignature(env,rawBody,headers){return {valid:false,reason:'Webhook signature method not yet defined from official docs - rejecting for safety.'};}
+// Legacy name - this project is Paystack. Re-export.
+export * from './paystack.js';
