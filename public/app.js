@@ -23,7 +23,7 @@ async function loadPacks(){
   if(!prods.length) prods=(data.products||[]).slice(0,2);
   if(!prods.length){ el.innerHTML='<div class="empty"><h3>No packages yet</h3><p class="muted">Run products-500-1000.sql in D1 Console.</p></div>'; return; }
   el.innerHTML=prods.map(p=>{
-    const isPro = p.id==='prod_pro' || p.slug==='pro'; const price=isPro?1000:500; const name=isPro?'PRO':'STANDARD';
+    const isPro = p.id==='prod_pro' || p.slug==='pro'; const price=Math.round((p.price_kobo|| (isPro?100000:50000))/100); const name=isPro?'PRO':'STANDARD';
     const desc = isPro ? 'Full profile + DPI and HUD guide. Everything in Standard + Sniper, Free Look.' : 'Basic sensitivity profile. General, Red Dot, 2X and 4X settings based on your phone.';
     return `<div class="panel ${isPro?'featured':''}"><div style="display:flex;justify-content:space-between;align-items:start"><h3 style="margin:0">${name}</h3>${isPro?'<span class="badge green">MOST POPULAR</span>':'<span class="badge">STARTER</span>'}</div><p class="muted">${esc(desc)}</p><div class="price">N${price.toLocaleString()} <small>/ PROFILE</small></div><ul class="features">${isPro?'<li>Everything in Standard</li><li>Sniper and Free Look</li><li>DPI + HUD guide</li>':'<li>General, Red Dot, 2X, 4X</li><li>Based on your phone</li><li>Copy-paste values</li>'}</ul><a class="btn ${isPro?'':'btn-outline'} full" href="/customize.html?product=${p.id}">CHOOSE ${name} &rarr;</a><p class="muted small" style="text-align:center">PAYSTACK &middot; VERIFIED UNLOCK</p></div>`;
   }).join('');
@@ -42,7 +42,7 @@ function initCustomize(){
     const el=document.getElementById('prodSummary'); if(!el) return;
     const prod=(data.products||[]).find(x=>x.id===pid) || (data.products||[])[0];
     if(!prod){ el.innerHTML='<p class="muted">Package not found.</p>'; return; }
-    const price=isPro?1000:500; const name=isPro?'PRO':'STANDARD';
+    const price=Math.round(((prod && prod.price_kobo) || (isPro?100000:50000))/100); const name=isPro?'PRO':'STANDARD';
     const desc = isPro ? 'Full profile + DPI and HUD guide. Everything in Standard + Sniper, Free Look.' : 'Basic sensitivity profile. General, Red Dot, 2X and 4X settings based on your phone.';
     el.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><span class="badge">SELECTED PACKAGE</span><h3 style="margin:8px 0 4px">${name}</h3><p class="muted" style="margin:0">${esc(desc)}</p></div><div style="text-align:right"><div class="price">N${price.toLocaleString()}</div><p class="muted small" style="margin:0">PAYSTACK &middot; VERIFIED UNLOCK</p></div></div>`;
   });
@@ -74,7 +74,7 @@ function initCustomize(){
       }
       if(box) box.innerHTML='<div class="panel"><b>PAYMENT FAILED TO START</b><p class="muted">'+esc(msg)+'</p></div>'; return;
     }
-    const order=o.data.order; const showPrice=isPro?1000:500;
+    const order=o.data.order; const showPrice=Math.round((order.price_kobo|| (isPro?100000:50000))/100);
     document.getElementById('checkoutBox').innerHTML=`<div class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><span class="badge">STEP 2 &middot; PAYMENT</span><h3 style="margin:8px 0 4px">REVIEW YOUR ORDER</h3><p>${esc(order.product_name)} &mdash; <b>N${showPrice.toLocaleString()}</b></p><p class="muted small">Order ${esc(order.id)} &middot; Status ${esc(order.status)}</p></div><div style="text-align:right"><div class="price">N${showPrice.toLocaleString()}</div></div></div><button class="btn full" id="payBtn" style="margin-top:14px">PAY WITH PAYSTACK &rarr;</button><p id="payMsg" class="muted small" style="text-align:center;margin-top:8px">SECURE CHECKOUT ON PAYSTACK &middot; CARD, BANK, USSD OR TRANSFER</p></div>`;
     document.getElementById('payBtn').onclick=async()=>{
       const p=await api('/api/payments/initiate',{method:'POST', body:JSON.stringify({order_id:order.id})});
