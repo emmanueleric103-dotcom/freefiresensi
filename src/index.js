@@ -288,7 +288,7 @@ async function handleApi(request, env, url){
     const res=await fetch('https://api.paystack.co/transaction/initialize', {method:'POST', headers:{Authorization:'Bearer '+secret, 'Content-Type':'application/json'}, body: JSON.stringify({email:user.email, amount: order.price_kobo, reference, callback_url: (env.PUBLIC_URL||'https://freefiresensitivity.hefge.cloud')+'/api/payments/callback', metadata:{order_id:order.id, user_id:user.id}})});
     const data=await res.json();
     if(!data.status) return json({ok:false, error:data.message||'Paystack init failed', reference}, 400);
-    await env.DB.prepare('UPDATE orders SET paystack_reference=? WHERE id=?').bind(reference, order.id).run();
+    try{ await env.DB.prepare('UPDATE orders SET paystack_reference=? WHERE id=?').bind(reference, order.id).run(); }catch(e){ try{ await env.DB.prepare('ALTER TABLE orders ADD COLUMN paystack_reference TEXT').run(); await env.DB.prepare('UPDATE orders SET paystack_reference=? WHERE id=?').bind(reference, order.id).run(); }catch(e2){ /* column will be added by SQL, order_id is inside reference so callback can still find it */ } }
     return json({ok:true, checkout_url: data.data.authorization_url, reference});
   }
   // --- PAYMENTS CALLBACK (Paystack redirects here) ---
@@ -300,7 +300,7 @@ async function handleApi(request, env, url){
       const r=await fetch('https://api.paystack.co/transaction/verify/'+encodeURIComponent(reference), {headers:{Authorization:'Bearer '+secret}});
       const d=await r.json(); verified = d.status && d.data && d.data.status==='success';
       if(verified){
-        const order=await env.DB.prepare('SELECT * FROM orders WHERE paystack_reference=?').bind(reference).first();
+        let order=null; try{ order=await env.DB.prepare('SELECT * FROM orders WHERE paystack_reference=?').bind(reference).first(); }catch(e){} if(!order && reference.startsWith('HEFGE-')){ const oid=reference.slice(6).replace(/-\d+$/,''); try{ order=await env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(oid).first(); }catch(e){} }
         if(order && order.status!=='paid'){
           await env.DB.prepare('UPDATE orders SET status=? WHERE id=?').bind('paid', order.id).run();
           const input=order.device_input_json?JSON.parse(order.device_input_json):{};
@@ -325,7 +325,7 @@ async function handleApi(request, env, url){
         const r=await fetch('https://api.paystack.co/transaction/verify/'+encodeURIComponent(ref), {headers:{Authorization:'Bearer '+secret}});
         const d=await r.json();
         if(d.status && d.data.status==='success'){
-          const order=await env.DB.prepare('SELECT * FROM orders WHERE paystack_reference=?').bind(ref).first();
+          let order=null; try{ order=await env.DB.prepare('SELECT * FROM orders WHERE paystack_reference=?').bind(ref).first(); }catch(e){} if(!order && ref.startsWith('HEFGE-')){ const oid=ref.slice(6).replace(/-\d+$/,''); try{ order=await env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(oid).first(); }catch(e){} }
           if(order && order.status!=='paid'){
             await env.DB.prepare('UPDATE orders SET status=? WHERE id=?').bind('paid', order.id).run();
             const input=order.device_input_json?JSON.parse(order.device_input_json):{};
@@ -365,7 +365,7 @@ async function handleApi(request, env, url){
     const today=await env.DB.prepare("SELECT COALESCE(SUM(price_kobo),0) as total FROM orders WHERE status='paid' AND date(created_at)=date('now')").first();
     const cust=await env.DB.prepare('SELECT COUNT(*) as c FROM users').first();
     const recent=await env.DB.prepare('SELECT o.*, u.email as customer_email FROM orders o LEFT JOIN users u ON u.id=o.user_id ORDER BY o.created_at DESC LIMIT 10').all();
-    return json({ok:true, overview:{total_revenue_kobo: rev.total||0, today_revenue_kobo: today.total||0, total_customers: cust.c||0, recent_orders: recent.results, paystack_mode: env.PAYSTACK_MODE||'live', paystack_configured: !!(env.PAYSTACK_LIVE_SECRET_KEY||env.PAYSTACK_SECRET_KEY)}});
+    return json({ok:true, overview:{total_revenue_kobo: rev.total||0, today_revenue_kobo: today.total||0, total_customers: cust.c||0, recent_orders: recent.results, paystack_mode: env.PAYSTACK_MODE||'live', paystack_configured: !!getPaystackSecret(env)}});
   }
   if(path==='/api/admin/config/payment' && method==='GET'){
     const admin=await getAdmin(request, env);
