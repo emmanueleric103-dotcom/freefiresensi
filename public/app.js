@@ -168,3 +168,24 @@ function boot(){
   document.querySelectorAll('.bottomnav a').forEach(a=>{ if(a.getAttribute('href')===location.pathname) a.classList.add('active'); });
 }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+
+// HEFGE BOOT LOADER - show once per session, then never again until tab closed
+function initLoader(){
+  var loader=document.getElementById('hefgeLoader'); if(!loader) return;
+  try{ if(sessionStorage.getItem('hefge_loader_seen')){ loader.classList.add('done'); return; } }catch(e){}
+  if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){ loader.classList.add('done'); try{sessionStorage.setItem('hefge_loader_seen','1')}catch(e){} return; }
+  var fill=document.getElementById('loaderFill'), pct=document.getElementById('loaderPct'), msg=document.getElementById('loaderMsg');
+  var p=0; var msgs=['CONNECTING TO LAGOS NODE…','READING DEVICE PROFILE…','CALIBRATING GENERAL • RED DOT…','TUNING SCOPES • SNIPER…','VERIFYING PAYSTACK LINK…','READY • WELCOME TO 2080'];
+  var timer=setInterval(function(){
+    p+=Math.floor(Math.random()*5)+2; if(p>100) p=100;
+    if(fill) fill.style.width=p+'%'; if(pct) pct.textContent=p+'%';
+    if(msg) msg.textContent=msgs[Math.min(msgs.length-1, Math.floor(p/18))];
+    if(p>=100){
+      clearInterval(timer);
+      try{sessionStorage.setItem('hefge_loader_seen','1')}catch(e){}
+      setTimeout(function(){ loader.classList.add('hide'); setTimeout(function(){ loader.classList.add('done'); }, 480); }, 220);
+    }
+  }, 28);
+  setTimeout(function(){ clearInterval(timer); loader.classList.add('hide'); setTimeout(function(){ loader.classList.add('done'); }, 480); }, 3200);
+}
+try{ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', initLoader); else initLoader(); }catch(e){}
