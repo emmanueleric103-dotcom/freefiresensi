@@ -269,7 +269,7 @@ async function handleApi(request, env, url){
     const product=await env.DB.prepare('SELECT * FROM products WHERE id=?').bind(product_id).first();
     if(!product) return json({ok:false, error:'Package not found'}, 400);
     const orderId=genId('ord');
-    await env.DB.prepare('INSERT INTO orders (id, user_id, product_id, product_name_snapshot, price_kobo, status, device_input_json, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(orderId, user.id, product.id, product.name, product.price_kobo, 'pending', JSON.stringify(body.device_input||{}), new Date().toISOString()).run();
+    await env.DB.prepare('INSERT INTO orders (id, user_id, customer_email, product_id, product_name_snapshot, price_kobo, status, device_input_json, created_at) VALUES (?,?,?,?,?,?,?,?,?)').bind(orderId, user.id, user.email, product.id, product.name, product.price_kobo, 'pending', JSON.stringify(body.device_input||{}), new Date().toISOString()).run();
     return json({ok:true, order:{id:orderId, product_name:product.name, product_id:product.id, price_kobo:product.price_kobo, price_naira: product.price_kobo/100, status:'pending'}});
   }
   // --- PAYMENTS INITIATE ---
@@ -302,7 +302,7 @@ async function handleApi(request, env, url){
           const input=order.device_input_json?JSON.parse(order.device_input_json):{};
           const settings=calcEngine(input);
           const rid=genId('res');
-          await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v2080', new Date().toISOString()).run();
+          try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v2080', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v2080', new Date().toISOString()).run(); }catch(e2){} }
         }
       }
     }
@@ -327,7 +327,7 @@ async function handleApi(request, env, url){
             const input=order.device_input_json?JSON.parse(order.device_input_json):{};
             const settings=calcEngine(input);
             const rid=genId('res');
-            await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v2080', new Date().toISOString()).run();
+            try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v2080', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v2080', new Date().toISOString()).run(); }catch(e2){} }
           }
         }
       }
