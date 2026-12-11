@@ -68,20 +68,93 @@ async function hashPassword(password){
   const saltB64=b64urlEncode(salt); const hashB64=b64urlEncode(bits);
   return `pbkdf2$60000$${saltB64}$${hashB64}`;
 }
+// --- PASSWORD: backward-compatible verify ---
+// Old accounts: salt:hash, salt.hash, salt$hash (hex or base64, 60k / 100k / 120k iterations)
+// New accounts: pbkdf2$60000$salt$hash (base64url)
+// This tries ALL of them. If any matches, login succeeds and we migrate to new format.
+function hexToBytes(hex){ hex=hex.trim(); const out=new Uint8Array(hex.length/2); for(let i=0;i<out.length;i++) out[i]=parseInt(hex.substr(i*2,2),16); return out; }
+function bytesToHex(b){ return Array.from(b).map(x=>x.toString(16).padStart(2,'0')).join(''); }
+function tryB64(s){ try{ // base64url or base64 -> bytes
+  s=s.replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='='; const bin=atob(s); const out=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) out[i]=bin.charCodeAt(i); return out;
+}catch{ return null; } }
+function isHex(s){ return /^[0-9a-fA-F]+$/.test(s) && s.length%2===0; }
+async function pbkdf2Bytes(password, saltBytes, iterations){
+  const key=await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2', salt: saltBytes, iterations, hash:'SHA-256'}, key, 256);
+  return new Uint8Array(bits);
+}
+async function sha256Hex(password){
+  const h=await crypto.subtle.digest('SHA-256', new TextEncoder().encode(password));
+  return bytesToHex(new Uint8Array(h));
+}
 async function verifyPassword(password, stored){
   try{
     if(!stored) return false;
+    stored=String(stored).trim();
+    // 1) NEW: pbkdf2$iterations$salt$hash  (salt/hash base64url)
     if(stored.startsWith('pbkdf2$')){
-      const [, iterStr, saltB64, hashB64]=stored.split('$');
-      const iterations=parseInt(iterStr)||60000;
-      const salt=b64urlDecode(saltB64);
-      const key=await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
-      const bits=await crypto.subtle.deriveBits({name:'PBKDF2', salt, iterations, hash:'SHA-256'}, key, 256);
-      return b64urlEncode(bits)===hashB64;
+      const parts=stored.split('$');
+      if(parts.length===4){
+        const iterations=parseInt(parts[1])||60000;
+        const saltBytes=tryB64(parts[2]);
+        if(saltBytes){
+          const derived=await pbkdf2Bytes(password, saltBytes, iterations);
+          return b64urlEncode(derived)===parts[3];
+        }
+      }
     }
-    // legacy plain fallback (should not happen)
+    // 2) LEGACY: salt:hash | salt.hash | salt$hash  (2 parts)
+    let sep=null;
+    if(stored.includes(':')) sep=':';
+    else if(stored.includes('.') && !stored.startsWith('pbkdf2')) sep='.';
+    else if(stored.split('$').length===2 && !stored.startsWith('pbkdf2')) sep='$';
+    if(sep){
+      const [saltStr, hashStr]=stored.split(sep);
+      if(saltStr && hashStr){
+        // salt may be hex or base64, hash may be hex or base64
+        let saltBytes=null;
+        if(isHex(saltStr)) saltBytes=hexToBytes(saltStr);
+        else saltBytes=tryB64(saltStr);
+        if(saltBytes){
+          // try iterations that were used over time: 60000, 100000, 120000
+          for(const it of [60000, 100000, 120000, 10000]){
+            const derived=await pbkdf2Bytes(password, saltBytes, it);
+            const derivedHex=bytesToHex(derived);
+            const derivedB64=b64urlEncode(derived);
+            const derivedB64Std=btoa(String.fromCharCode(...derived));
+            if(hashStr===derivedHex || hashStr===derivedB64 || hashStr===derivedB64Std || hashStr===derivedHex.toUpperCase()) return true;
+            // also try salt as UTF-8 string (some old code used salt string directly)
+          }
+          // try salt as UTF-8 string with PBKDF2
+          for(const it of [60000, 120000]){
+            const derived=await pbkdf2Bytes(password, new TextEncoder().encode(saltStr), it);
+            if(bytesToHex(derived)===hashStr || b64urlEncode(derived)===hashStr) return true;
+          }
+          // try simple SHA256(password+salt) and SHA256(salt+password) - used in some early builds
+          const h1=await sha256Hex(password+saltStr);
+          const h2=await sha256Hex(saltStr+password);
+          if(h1===hashStr.toLowerCase() || h2===hashStr.toLowerCase()) return true;
+        }
+      }
+    }
+    // 3) PLAIN SHA256(password) - very early accounts
+    if(/^[0-9a-fA-F]{64}$/.test(stored)){
+      const h=await sha256Hex(password);
+      if(h===stored.toLowerCase()) return true;
+    }
+    // 4) Base64 salt(16)+hash(32) concatenated, PBKDF2 60000
+    if(stored.length>50 && !stored.includes('$') && !stored.includes(':')){
+      const all=tryB64(stored);
+      if(all && all.length>=48){
+        const saltBytes=all.slice(0,16); const hashBytes=all.slice(16,48);
+        for(const it of [60000, 120000]){
+          const derived=await pbkdf2Bytes(password, saltBytes, it);
+          if(bytesToHex(derived)===bytesToHex(hashBytes)) return true;
+        }
+      }
+    }
     return false;
-  }catch{ return false; }
+  }catch(e){ return false; }
 }
 function genId(prefix){ return prefix+'_'+Math.random().toString(36).slice(2,10)+Date.now().toString(36); }
 async function getCustomer(request, env, bodyToken){
@@ -164,6 +237,8 @@ async function handleApi(request, env, url){
     if(!user) return json({ok:false, error:'No account with that email. Please create one.'}, 401);
     const okPass=await verifyPassword(password, user.password_hash);
     if(!okPass) return json({ok:false, error:'Wrong password.'}, 401);
+    // Migrate old hash to new format so next login is fast and consistent
+    try{ if(!String(user.password_hash||'').startsWith('pbkdf2$')){ const nh=await hashPassword(password); await env.DB.prepare('UPDATE users SET password_hash=? WHERE id=?').bind(nh, user.id).run(); } }catch{}
     const token=await signJWT({user_id:user.id, id:user.id, sub:user.id, email:user.email, role:'customer'}, env.JWT_SECRET);
     return json({ok:true, token, user:{id:user.id, email:user.email, display_name:user.display_name}});
   }
@@ -269,6 +344,7 @@ async function handleApi(request, env, url){
     const admin=await env.DB.prepare('SELECT * FROM admin_users WHERE email=?').bind(email).first();
     if(!admin) return json({ok:false, error:'No admin with that email'}, 401);
     if(!(await verifyPassword(body.password||'', admin.password_hash))) return json({ok:false, error:'Wrong password'}, 401);
+    try{ if(!String(admin.password_hash||'').startsWith('pbkdf2$')){ const nh=await hashPassword(body.password||''); await env.DB.prepare('UPDATE admin_users SET password_hash=? WHERE id=?').bind(nh, admin.id).run(); } }catch{}
     const token=await signJWT({user_id:admin.id, id:admin.id, sub:admin.id, email:admin.email, role:'admin'}, env.JWT_SECRET);
     return json({ok:true, token});
   }
@@ -287,6 +363,30 @@ async function handleApi(request, env, url){
     const pub=env.PAYSTACK_LIVE_PUBLIC_KEY||env.PAYSTACK_PUBLIC_KEY||'';
     const masked=pub? pub.slice(0,7)+'...'+pub.slice(-4) : 'not set';
     return json({ok:true, config:{mode: env.PAYSTACK_MODE||'live', configured: !!(env.PAYSTACK_LIVE_SECRET_KEY||env.PAYSTACK_SECRET_KEY), public_key_masked: masked, callback_url:'https://freefiresensitivity.hefge.cloud/api/payments/callback', webhook_url:'https://freefiresensitivity.hefge.cloud/api/payments/webhook/paystack', note:'Secrets never shown.'}});
+  }
+
+  // --- OWNER RESET (no old password needed, uses ADMIN_SETUP_TOKEN) ---
+  // POST /api/auth/reset-password  {setup_token, email, new_password}
+  // Use only if login still says wrong password after this fix.
+  if(path==='/api/auth/reset-password' && method==='POST'){
+    if(body.setup_token !== env.ADMIN_SETUP_TOKEN) return json({ok:false, error:'Invalid setup token'}, 401);
+    const email=String(body.email||'').toLowerCase().trim(); const np=body.new_password||'';
+    if(!email || np.length<8) return json({ok:false, error:'Email and new password (min 8) required'}, 400);
+    const user=await env.DB.prepare('SELECT id FROM users WHERE email=?').bind(email).first();
+    if(!user) return json({ok:false, error:'No customer with that email'}, 404);
+    const nh=await hashPassword(np);
+    await env.DB.prepare('UPDATE users SET password_hash=? WHERE id=?').bind(nh, user.id).run();
+    return json({ok:true, message:'Password reset. Please sign in with new password.'});
+  }
+  if(path==='/api/admin/reset-password' && method==='POST'){
+    if(body.setup_token !== env.ADMIN_SETUP_TOKEN) return json({ok:false, error:'Invalid setup token'}, 401);
+    const email=String(body.email||'').toLowerCase().trim(); const np=body.new_password||'';
+    if(!email || np.length<8) return json({ok:false, error:'Email and new password (min 8) required'}, 400);
+    const admin=await env.DB.prepare('SELECT id FROM admin_users WHERE email=?').bind(email).first();
+    if(!admin) return json({ok:false, error:'No admin with that email'}, 404);
+    const nh=await hashPassword(np);
+    await env.DB.prepare('UPDATE admin_users SET password_hash=? WHERE id=?').bind(nh, admin.id).run();
+    return json({ok:true, message:'Admin password reset.'});
   }
   return json({ok:false, error:'Route not found: '+path}, 404);
 }
