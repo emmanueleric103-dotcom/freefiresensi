@@ -96,12 +96,35 @@ async function sha256Hex(password){
 
 function getPaystackSecret(env){ return env.PAYSTACK_LIVE_SECRET_KEY || env.PAYSTACK_SECRET_KEY || env.PAYSTACK_LIVE_SECRET || env.PAYSTACK_SECRET || env.PAYSTACK_LIVE || env.PAYSTACK_KEY || ''; }
 function getPaystackPublic(env){ return env.PAYSTACK_LIVE_PUBLIC_KEY || env.PAYSTACK_PUBLIC_KEY || env.PAYSTACK_LIVE_PUBLIC || env.PAYSTACK_PUBLIC || env.PAYSTACK_LIVE || ''; }
-function getAdminToken(env){ return getAdminToken(env) || env.ADMIN_SETUP || ''; }
-async function verifyPassword(password, stored){
+function getAdminToken(env){ return env.ADMIN_SETUP_TOKEN || env.ADMIN_SETUP || ''; }
+async function verifyPassword(password, stored, storedSalt){
   try{
     if(!stored) return false;
     stored=String(stored).trim();
-    // 1) NEW: pbkdf2$iterations$salt$hash  (salt/hash base64url)
+    // CASE A - CURRENT DB: 2 columns. stored = hash (base64url), storedSalt = salt (base64url)
+    // Old code ignored storedSalt, so it compared hash alone and ALWAYS returned false.
+    // That is why Register worked (no verify) but Login after Sign Out always said Wrong Password.
+    if(storedSalt){
+      const saltStr=String(storedSalt).trim();
+      let saltBytes=null;
+      if(/^[0-9a-fA-F]{32}$/.test(saltStr)) saltBytes=hexToBytes(saltStr);
+      else saltBytes=tryB64(saltStr);
+      if(!saltBytes) saltBytes=new TextEncoder().encode(saltStr);
+      for(const it of [60000, 100000, 120000, 10000]){
+        const derived=await pbkdf2Bytes(password, saltBytes, it);
+        if(b64urlEncode(derived)===stored) return true;
+        try{ const std=btoa(String.fromCharCode(...derived)); if(std===stored) return true; }catch{}
+        if(bytesToHex(derived)===stored.toLowerCase()) return true;
+      }
+      // Fallback: salt was stored as raw string, not base64
+      for(const it of [60000, 120000]){
+        const derived=await pbkdf2Bytes(password, new TextEncoder().encode(saltStr), it);
+        if(b64urlEncode(derived)===stored) return true;
+        if(bytesToHex(derived)===stored.toLowerCase()) return true;
+      }
+      return false;
+    }
+    // CASE B - OLD: single combined string in password_hash, salt column empty
     if(stored.startsWith('pbkdf2$')){
       const parts=stored.split('$');
       if(parts.length===4){
@@ -113,7 +136,6 @@ async function verifyPassword(password, stored){
         }
       }
     }
-    // 2) LEGACY: salt:hash | salt.hash | salt$hash  (2 parts)
     let sep=null;
     if(stored.includes(':')) sep=':';
     else if(stored.includes('.') && !stored.startsWith('pbkdf2')) sep='.';
@@ -121,38 +143,31 @@ async function verifyPassword(password, stored){
     if(sep){
       const [saltStr, hashStr]=stored.split(sep);
       if(saltStr && hashStr){
-        // salt may be hex or base64, hash may be hex or base64
         let saltBytes=null;
         if(isHex(saltStr)) saltBytes=hexToBytes(saltStr);
         else saltBytes=tryB64(saltStr);
         if(saltBytes){
-          // try iterations that were used over time: 60000, 100000, 120000
           for(const it of [60000, 100000, 120000, 10000]){
             const derived=await pbkdf2Bytes(password, saltBytes, it);
             const derivedHex=bytesToHex(derived);
             const derivedB64=b64urlEncode(derived);
-            const derivedB64Std=btoa(String.fromCharCode(...derived));
-            if(hashStr===derivedHex || hashStr===derivedB64 || hashStr===derivedB64Std || hashStr===derivedHex.toUpperCase()) return true;
-            // also try salt as UTF-8 string (some old code used salt string directly)
+            try{ const derivedB64Std=btoa(String.fromCharCode(...derived)); if(hashStr===derivedHex || hashStr===derivedB64 || hashStr===derivedB64Std || hashStr===derivedHex.toUpperCase()) return true; }catch{}
+            if(hashStr===derivedHex || hashStr===derivedB64) return true;
           }
-          // try salt as UTF-8 string with PBKDF2
           for(const it of [60000, 120000]){
             const derived=await pbkdf2Bytes(password, new TextEncoder().encode(saltStr), it);
             if(bytesToHex(derived)===hashStr || b64urlEncode(derived)===hashStr) return true;
           }
-          // try simple SHA256(password+salt) and SHA256(salt+password) - used in some early builds
           const h1=await sha256Hex(password+saltStr);
           const h2=await sha256Hex(saltStr+password);
           if(h1===hashStr.toLowerCase() || h2===hashStr.toLowerCase()) return true;
         }
       }
     }
-    // 3) PLAIN SHA256(password) - very early accounts
     if(/^[0-9a-fA-F]{64}$/.test(stored)){
       const h=await sha256Hex(password);
       if(h===stored.toLowerCase()) return true;
     }
-    // 4) Base64 salt(16)+hash(32) concatenated, PBKDF2 60000
     if(stored.length>50 && !stored.includes('$') && !stored.includes(':')){
       const all=tryB64(stored);
       if(all && all.length>=48){
