@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reset Password - HEFGE 2080</title><link rel="stylesheet" href="/styles.css"></head><body data-page="reset">
+<div class="hudbar"><div class="hudbar-inner"><span>HEFGE // SENSITIVITY LAB - SYSTEM <b>2080</b></span><span>OWNER RESET ONLY</span></div></div>
+<header class="header"><div class="wrap header-inner"><a class="logo" href="/index.html">HEFGE<span>SENSITIVITY LAB &middot; 2080</span></a><nav class="topnav"><a href="/index.html">Home</a><a href="/packages.html">Packages</a><a href="/customize.html">Customize</a><a href="/account.html">My Account</a></nav><a class="btn btn-outline small" href="/login.html">SIGN IN</a></div></header>
+<main class="wrap"><section style="padding:22px 0 0"><div class="kicker">Owner // Reset</div><h1 style="font-size:32px">RESET PASSWORD</h1><p class="muted">No Termux, no curl. Type your setup token, email and new password here and tap the button.</p><p class="muted small">Your setup token is the ADMIN_SETUP_TOKEN in Cloudflare. Never share this page link with the token filled in.</p></section>
+<div class="grid cols2" style="margin-top:16px">
+<div class="panel"><h3>ADMIN RESET</h3><p class="muted small">For emmanueleric104@gmail.com</p><label>Setup Token</label><input id="a_token" type="password" placeholder="Paste ADMIN_SETUP_TOKEN"><label>Admin Email</label><input id="a_email" value="emmanueleric104@gmail.com"><label>New Password (min 8)</label><input id="a_pw" type="password" placeholder="New admin password"><button class="btn full" id="a_btn" style="margin-top:14px">RESET ADMIN PASSWORD</button><p id="a_msg" class="muted small"></p></div>
+<div class="panel"><h3>CUSTOMER RESET</h3><p class="muted small">For fagbohunemmanuel15@gmail.com or any customer</p><label>Setup Token</label><input id="c_token" type="password" placeholder="Paste ADMIN_SETUP_TOKEN"><label>Customer Email</label><input id="c_email" value="fagbohunemmanuel15@gmail.com"><label>New Password (min 8)</label><input id="c_pw" type="password" placeholder="New customer password"><button class="btn full" id="c_btn" style="margin-top:14px">RESET CUSTOMER PASSWORD</button><p id="c_msg" class="muted small"></p></div>
+</div>
+<div class="notice" id="hint" style="margin-top:16px"><b>After reset:</b> Go to /login.html for customer or /admin.html for admin and sign in with the NEW password. Then change ADMIN_SETUP_TOKEN in Cloudflare to a new one.</div>
+</main>
+<footer class="footer"><div class="wrap footer-bottom"><span>HEFGE SENSITIVITY LAB &middot; 2080</span><span>Owner reset only.</span></div></footer>
+<script>
+async function doReset(kind){
+  const isAdmin = kind==='admin';
+  const token = document.getElementById(isAdmin?'a_token':'c_token').value.trim();
+  const email = document.getElementById(isAdmin?'a_email':'c_email').value.trim();
+  const pw = document.getElementById(isAdmin?'a_pw':'c_pw').value;
+  const msg = document.getElementById(isAdmin?'a_msg':'c_msg');
+  if(!token || !email || pw.length<8){ msg.textContent='Fill all 3: token, email, new password (min 8).'; return; }
+  msg.textContent='Sending...';
+  try{
+    const url = isAdmin ? '/api/admin/reset-password' : '/api/auth/reset-password';
+    const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({setup_token:token, email, new_password:pw})});
+    const d = await r.json();
+    if(d.ok){ msg.textContent='SUCCESS: '+d.message+' Now sign in with the new password.'; msg.style.color='#00FF88'; }
+    else { msg.textContent='FAILED: '+(d.error||'Unknown error'); msg.style.color='#FFD166'; }
+  }catch(e){ msg.textContent='FAILED: '+e.message; }
+}
+document.getElementById('a_btn').onclick=()=>doReset('admin');
+document.getElementById('c_btn').onclick=()=>doReset('customer');
+</script>
+</body></html>
