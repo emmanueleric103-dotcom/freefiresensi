@@ -62,11 +62,17 @@ async function verifyJWT(token, secret){
 }
 function uidFromPayload(p){ if(!p) return null; return p.user_id || p.id || p.sub || p.userId || p.customer_id || null; }
 async function hashPassword(password){
+  // Returns {hash, salt} for 2-column schema: password_hash + password_salt
+  // Salt stored as base64url, hash as base64url (PBKDF2 60000, SHA-256)
   const salt=crypto.getRandomValues(new Uint8Array(16));
   const key=await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
   const bits=await crypto.subtle.deriveBits({name:'PBKDF2', salt, iterations:60000, hash:'SHA-256'}, key, 256);
-  const saltB64=b64urlEncode(salt); const hashB64=b64urlEncode(bits);
-  return `pbkdf2$60000$${saltB64}$${hashB64}`;
+  return {hash: b64urlEncode(bits), salt: b64urlEncode(salt)};
+}
+async function hashPasswordLegacyString(password){
+  // For code paths that still expect a single string (not used for DB now)
+  const {hash, salt} = await hashPassword(password);
+  return `pbkdf2$60000$${salt}$${hash}`;
 }
 // --- PASSWORD: backward-compatible verify ---
 // Old accounts: salt:hash, salt.hash, salt$hash (hex or base64, 60k / 100k / 120k iterations)
@@ -225,8 +231,8 @@ async function handleApi(request, env, url){
     if(!email || password.length<8) return json({ok:false, error:'Email and password (min 8) required'}, 400);
     const ex=await env.DB.prepare('SELECT id FROM users WHERE email=?').bind(email).first();
     if(ex) return json({ok:false, error:'Account already exists. Please sign in.'}, 400);
-    const id=genId('usr'); const hash=await hashPassword(password);
-    await env.DB.prepare('INSERT INTO users (id, email, password_hash, display_name, created_at) VALUES (?,?,?,?,?)').bind(id, email, hash, display_name, new Date().toISOString()).run();
+    const id=genId('usr'); const {hash, salt}=await hashPassword(password);
+    await env.DB.prepare('INSERT INTO users (id, email, password_hash, password_salt, display_name, created_at) VALUES (?,?,?,?,?,?)').bind(id, email, hash, salt, display_name, new Date().toISOString()).run();
     const token=await signJWT({user_id:id, id:id, sub:id, email, role:'customer'}, env.JWT_SECRET);
     return json({ok:true, token, user:{id, email, display_name}});
   }
@@ -235,10 +241,10 @@ async function handleApi(request, env, url){
     const email=String(body.email||'').toLowerCase().trim(); const password=body.password||'';
     const user=await env.DB.prepare('SELECT * FROM users WHERE email=?').bind(email).first();
     if(!user) return json({ok:false, error:'No account with that email. Please create one.'}, 401);
-    const okPass=await verifyPassword(password, user.password_hash);
+    const okPass=await verifyPassword(password, user.password_hash, user.password_salt);
     if(!okPass) return json({ok:false, error:'Wrong password.'}, 401);
     // Migrate old hash to new format so next login is fast and consistent
-    try{ if(!String(user.password_hash||'').startsWith('pbkdf2$')){ const nh=await hashPassword(password); await env.DB.prepare('UPDATE users SET password_hash=? WHERE id=?').bind(nh, user.id).run(); } }catch{}
+    try{ const {hash:nh, salt:ns}=await hashPassword(password); await env.DB.prepare('UPDATE users SET password_hash=?, password_salt=? WHERE id=?').bind(nh, ns, user.id).run(); }catch{}
     const token=await signJWT({user_id:user.id, id:user.id, sub:user.id, email:user.email, role:'customer'}, env.JWT_SECRET);
     return json({ok:true, token, user:{id:user.id, email:user.email, display_name:user.display_name}});
   }
@@ -334,8 +340,8 @@ async function handleApi(request, env, url){
     const email=String(body.email||'').toLowerCase().trim();
     const ex=await env.DB.prepare('SELECT id FROM admin_users WHERE email=?').bind(email).first();
     if(ex) return json({ok:false, error:'Admin already exists'}, 400);
-    const id=genId('adm'); const hash=await hashPassword(body.password||'');
-    await env.DB.prepare('INSERT INTO admin_users (id, email, password_hash, role, created_at) VALUES (?,?,?,?,?)').bind(id, email, hash, 'owner', new Date().toISOString()).run();
+    const id=genId('adm'); const {hash, salt}=await hashPassword(body.password||'');
+    await env.DB.prepare('INSERT INTO admin_users (id, email, password_hash, password_salt, role, created_at) VALUES (?,?,?,?,?,?)').bind(id, email, hash, salt, 'owner', new Date().toISOString()).run();
     const token=await signJWT({user_id:id, id:id, sub:id, email, role:'admin'}, env.JWT_SECRET);
     return json({ok:true, token});
   }
@@ -343,8 +349,8 @@ async function handleApi(request, env, url){
     const email=String(body.email||'').toLowerCase().trim();
     const admin=await env.DB.prepare('SELECT * FROM admin_users WHERE email=?').bind(email).first();
     if(!admin) return json({ok:false, error:'No admin with that email'}, 401);
-    if(!(await verifyPassword(body.password||'', admin.password_hash))) return json({ok:false, error:'Wrong password'}, 401);
-    try{ if(!String(admin.password_hash||'').startsWith('pbkdf2$')){ const nh=await hashPassword(body.password||''); await env.DB.prepare('UPDATE admin_users SET password_hash=? WHERE id=?').bind(nh, admin.id).run(); } }catch{}
+    if(!(await verifyPassword(body.password||'', admin.password_hash, admin.password_salt))) return json({ok:false, error:'Wrong password'}, 401);
+    try{ const {hash:nh, salt:ns}=await hashPassword(body.password||''); await env.DB.prepare('UPDATE admin_users SET password_hash=?, password_salt=? WHERE id=?').bind(nh, ns, admin.id).run(); }catch{}
     const token=await signJWT({user_id:admin.id, id:admin.id, sub:admin.id, email:admin.email, role:'admin'}, env.JWT_SECRET);
     return json({ok:true, token});
   }
@@ -374,8 +380,8 @@ async function handleApi(request, env, url){
     if(!email || np.length<8) return json({ok:false, error:'Email and new password (min 8) required'}, 400);
     const user=await env.DB.prepare('SELECT id FROM users WHERE email=?').bind(email).first();
     if(!user) return json({ok:false, error:'No customer with that email'}, 404);
-    const nh=await hashPassword(np);
-    await env.DB.prepare('UPDATE users SET password_hash=? WHERE id=?').bind(nh, user.id).run();
+    const {hash:nh, salt:ns}=await hashPassword(np);
+    await env.DB.prepare('UPDATE users SET password_hash=?, password_salt=? WHERE id=?').bind(nh, ns, user.id).run();
     return json({ok:true, message:'Password reset. Please sign in with new password.'});
   }
   if(path==='/api/admin/reset-password' && method==='POST'){
@@ -384,8 +390,8 @@ async function handleApi(request, env, url){
     if(!email || np.length<8) return json({ok:false, error:'Email and new password (min 8) required'}, 400);
     const admin=await env.DB.prepare('SELECT id FROM admin_users WHERE email=?').bind(email).first();
     if(!admin) return json({ok:false, error:'No admin with that email'}, 404);
-    const nh=await hashPassword(np);
-    await env.DB.prepare('UPDATE admin_users SET password_hash=? WHERE id=?').bind(nh, admin.id).run();
+    const {hash:nh, salt:ns}=await hashPassword(np);
+    await env.DB.prepare('UPDATE admin_users SET password_hash=?, password_salt=? WHERE id=?').bind(nh, ns, admin.id).run();
     return json({ok:true, message:'Admin password reset.'});
   }
   return json({ok:false, error:'Route not found: '+path}, 404);
