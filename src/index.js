@@ -262,8 +262,36 @@ async function handleApi(request, env, url){
   if(path==='/api/me/results' && method==='GET'){
     const {user}=await getCustomer(request, env, null);
     if(!user) return json({ok:false, error:'Sign in to view results'}, 401);
-    const {results}=await env.DB.prepare('SELECT * FROM results WHERE user_id=? ORDER BY created_at DESC').bind(user.id).all();
-    return json({ok:true, results: results.map(r=>({...r, settings_json: r.settings_json?JSON.parse(r.settings_json):{}}))});
+    let all=[];
+    try{ const r1=await env.DB.prepare('SELECT * FROM generated_results WHERE user_id=? ORDER BY created_at DESC').bind(user.id).all(); all=all.concat(r1.results||[]); }catch(e){}
+    try{ const r2=await env.DB.prepare('SELECT * FROM results WHERE user_id=? ORDER BY created_at DESC').bind(user.id).all(); all=all.concat(r2.results||[]); }catch(e){}
+    const seen=new Set(); const uniq=[];
+    for(const r of all){ if(seen.has(r.order_id)) continue; seen.add(r.order_id); uniq.push(r); }
+    return json({ok:true, results: uniq.map(r=>({...r, settings_json: r.settings_json?JSON.parse(r.settings_json):{}}))});
+  }
+  // --- GET ONE PAID RESULT BY ORDER - clicking PAID now opens sensitivity ---
+  // GET /api/orders/:id/result - if order is paid but no result exists, generate it now from saved device_input
+  if(path.startsWith('/api/orders/') && path.endsWith('/result') && method==='GET'){
+    const {user}=await getCustomer(request, env, null);
+    if(!user) return json({ok:false, error:'Sign in to view result'}, 401);
+    const orderId=path.split('/')[3];
+    const order=await env.DB.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').bind(orderId, user.id).first();
+    if(!order) return json({ok:false, error:'Order not found'}, 404);
+    if(order.status!=='paid') return json({ok:false, error:'Order not paid yet - pay first to unlock'}, 400);
+    let res=null;
+    try{ res=await env.DB.prepare('SELECT * FROM generated_results WHERE order_id=?').bind(order.id).first(); }catch(e){}
+    if(!res){ try{ res=await env.DB.prepare('SELECT * FROM results WHERE order_id=?').bind(order.id).first(); }catch(e){} }
+    if(!res){
+      const input=order.device_input_json?JSON.parse(order.device_input_json):{};
+      const settings=calcEngine(input);
+      const rid=genId('res');
+      try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v2080', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v2080', new Date().toISOString()).run(); }catch(e2){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v2080', new Date().toISOString()).run(); }catch(e3){} } }
+      try{ res=await env.DB.prepare('SELECT * FROM generated_results WHERE order_id=?').bind(order.id).first(); }catch(e){}
+      if(!res){ try{ res=await env.DB.prepare('SELECT * FROM results WHERE order_id=?').bind(order.id).first(); }catch(e){} }
+      if(!res) res={id:rid, order_id:order.id, user_id:order.user_id, profile_name:order.product_name_snapshot+' Profile', settings_json:JSON.stringify(settings), engine_version:'v2080', created_at:new Date().toISOString()};
+    }
+    const parsed={...res, settings_json: typeof res.settings_json==='string'?JSON.parse(res.settings_json):res.settings_json};
+    return json({ok:true, result: parsed});
   }
   // --- CREATE ORDER (THE FIX) ---
   if(path==='/api/orders' && method==='POST'){
@@ -306,7 +334,7 @@ async function handleApi(request, env, url){
           const input=order.device_input_json?JSON.parse(order.device_input_json):{};
           const settings=calcEngine(input);
           const rid=genId('res');
-          try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v2080', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v2080', new Date().toISOString()).run(); }catch(e2){} }
+          try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v2080', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v2080', new Date().toISOString()).run(); }catch(e2){} }
         }
       }
     }
@@ -331,7 +359,7 @@ async function handleApi(request, env, url){
             const input=order.device_input_json?JSON.parse(order.device_input_json):{};
             const settings=calcEngine(input);
             const rid=genId('res');
-            try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v2080', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v2080', new Date().toISOString()).run(); }catch(e2){} }
+            try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v2080', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v2080', new Date().toISOString()).run(); }catch(e2){} }
           }
         }
       }
