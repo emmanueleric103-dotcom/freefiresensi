@@ -93,6 +93,10 @@ async function sha256Hex(password){
   const h=await crypto.subtle.digest('SHA-256', new TextEncoder().encode(password));
   return bytesToHex(new Uint8Array(h));
 }
+
+function getPaystackSecret(env){ return env.PAYSTACK_LIVE_SECRET_KEY || env.PAYSTACK_SECRET_KEY || env.PAYSTACK_LIVE_SECRET || env.PAYSTACK_SECRET || env.PAYSTACK_LIVE || env.PAYSTACK_KEY || ''; }
+function getPaystackPublic(env){ return env.PAYSTACK_LIVE_PUBLIC_KEY || env.PAYSTACK_PUBLIC_KEY || env.PAYSTACK_LIVE_PUBLIC || env.PAYSTACK_PUBLIC || env.PAYSTACK_LIVE || ''; }
+function getAdminToken(env){ return getAdminToken(env) || env.ADMIN_SETUP || ''; }
 async function verifyPassword(password, stored){
   try{
     if(!stored) return false;
@@ -278,7 +282,7 @@ async function handleApi(request, env, url){
     if(!user) return json({ok:false, error:'Sign in to pay'}, 401);
     const order=await env.DB.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').bind(body.order_id, user.id).first();
     if(!order) return json({ok:false, error:'Order not found'}, 404);
-    const secret=env.PAYSTACK_LIVE_SECRET_KEY || env.PAYSTACK_SECRET_KEY || '';
+    const secret=getPaystackSecret(env);
     if(!secret) return json({ok:false, error:'Paystack not configured on Worker', reference: order.id});
     const reference='HEFGE-'+order.id+'-'+Date.now();
     const res=await fetch('https://api.paystack.co/transaction/initialize', {method:'POST', headers:{Authorization:'Bearer '+secret, 'Content-Type':'application/json'}, body: JSON.stringify({email:user.email, amount: order.price_kobo, reference, callback_url: (env.PUBLIC_URL||'https://freefiresensitivity.hefge.cloud')+'/api/payments/callback', metadata:{order_id:order.id, user_id:user.id}})});
@@ -290,7 +294,7 @@ async function handleApi(request, env, url){
   // --- PAYMENTS CALLBACK (Paystack redirects here) ---
   if(path==='/api/payments/callback' && method==='GET'){
     const reference=url.searchParams.get('reference')||url.searchParams.get('trxref')||'';
-    const secret=env.PAYSTACK_LIVE_SECRET_KEY || env.PAYSTACK_SECRET_KEY || '';
+    const secret=getPaystackSecret(env);
     let verified=false;
     if(secret && reference){
       const r=await fetch('https://api.paystack.co/transaction/verify/'+encodeURIComponent(reference), {headers:{Authorization:'Bearer '+secret}});
@@ -311,7 +315,7 @@ async function handleApi(request, env, url){
   }
   // --- PAYSTACK WEBHOOK ---
   if(path==='/api/payments/webhook/paystack' && method==='POST'){
-    const secret=env.PAYSTACK_LIVE_SECRET_KEY || env.PAYSTACK_SECRET_KEY || '';
+    const secret=getPaystackSecret(env);
     // Verify signature if secret exists (HMAC SHA512 of raw body)
     // For simplicity, verify by fetching transaction if event is charge.success
     const event=body;
@@ -336,7 +340,7 @@ async function handleApi(request, env, url){
   }
   // --- ADMIN SETUP ---
   if(path==='/api/admin/setup' && method==='POST'){
-    if(body.setup_token !== env.ADMIN_SETUP_TOKEN) return json({ok:false, error:'Invalid setup token'}, 401);
+    if(body.setup_token !== getAdminToken(env)) return json({ok:false, error:'Invalid setup token'}, 401);
     const email=String(body.email||'').toLowerCase().trim();
     const ex=await env.DB.prepare('SELECT id FROM admin_users WHERE email=?').bind(email).first();
     if(ex) return json({ok:false, error:'Admin already exists'}, 400);
@@ -366,16 +370,33 @@ async function handleApi(request, env, url){
   if(path==='/api/admin/config/payment' && method==='GET'){
     const admin=await getAdmin(request, env);
     if(!admin) return json({ok:false, error:'Admin sign in required'}, 401);
-    const pub=env.PAYSTACK_LIVE_PUBLIC_KEY||env.PAYSTACK_PUBLIC_KEY||'';
+    const pub=getPaystackPublic(env);
     const masked=pub? pub.slice(0,7)+'...'+pub.slice(-4) : 'not set';
     return json({ok:true, config:{mode: env.PAYSTACK_MODE||'live', configured: !!(env.PAYSTACK_LIVE_SECRET_KEY||env.PAYSTACK_SECRET_KEY), public_key_masked: masked, callback_url:'https://freefiresensitivity.hefge.cloud/api/payments/callback', webhook_url:'https://freefiresensitivity.hefge.cloud/api/payments/webhook/paystack', note:'Secrets never shown.'}});
   }
 
+
+  // --- CANCEL PENDING ORDER (customer) ---
+  if(path==='/api/orders/cancel' && method==='POST'){
+    const {user}=await getCustomer(request, env, body.token);
+    if(!user) return json({ok:false, error:'Sign in to cancel'}, 401);
+    const order=await env.DB.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').bind(body.order_id, user.id).first();
+    if(!order) return json({ok:false, error:'Order not found'}, 404);
+    if(order.status==='paid') return json({ok:false, error:'Paid order cannot be cancelled'}, 400);
+    if(order.status==='cancelled') return json({ok:true, message:'Already cancelled'});
+    await env.DB.prepare('UPDATE orders SET status=? WHERE id=?').bind('cancelled', order.id).run();
+    return json({ok:true, message:'Order cancelled'});
+  }
+  // --- PAYSTACK STATUS (public, no secret revealed) ---
+  if(path==='/api/payments/status' && method==='GET'){
+    const secret=getPaystackSecret(env);
+    return json({ok:true, configured: !!secret, mode: env.PAYSTACK_MODE||'live', public_key_set: !!getPaystackPublic(env)});
+  }
   // --- OWNER RESET (no old password needed, uses ADMIN_SETUP_TOKEN) ---
   // POST /api/auth/reset-password  {setup_token, email, new_password}
   // Use only if login still says wrong password after this fix.
   if(path==='/api/auth/reset-password' && method==='POST'){
-    if(body.setup_token !== env.ADMIN_SETUP_TOKEN) return json({ok:false, error:'Invalid setup token'}, 401);
+    if(body.setup_token !== getAdminToken(env)) return json({ok:false, error:'Invalid setup token'}, 401);
     const email=String(body.email||'').toLowerCase().trim(); const np=body.new_password||'';
     if(!email || np.length<8) return json({ok:false, error:'Email and new password (min 8) required'}, 400);
     const user=await env.DB.prepare('SELECT id FROM users WHERE email=?').bind(email).first();
@@ -385,7 +406,7 @@ async function handleApi(request, env, url){
     return json({ok:true, message:'Password reset. Please sign in with new password.'});
   }
   if(path==='/api/admin/reset-password' && method==='POST'){
-    if(body.setup_token !== env.ADMIN_SETUP_TOKEN) return json({ok:false, error:'Invalid setup token'}, 401);
+    if(body.setup_token !== getAdminToken(env)) return json({ok:false, error:'Invalid setup token'}, 401);
     const email=String(body.email||'').toLowerCase().trim(); const np=body.new_password||'';
     if(!email || np.length<8) return json({ok:false, error:'Email and new password (min 8) required'}, 400);
     const admin=await env.DB.prepare('SELECT id FROM admin_users WHERE email=?').bind(email).first();
