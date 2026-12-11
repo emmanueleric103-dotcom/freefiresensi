@@ -195,21 +195,80 @@ async function getAdmin(request, env){
   const admin=await env.DB.prepare('SELECT id, email, role FROM admin_users WHERE id=?').bind(uid).first();
   return admin;
 }
-function calcEngine(input){
-  const dpi=parseInt(input.dpi||400); const fingers=parseInt(input.fingers||2);
-  let base={general:100, red_dot:105, scope_2x:110, scope_4x:115, sniper:95, free_look:120};
-  // DPI adjust: higher DPI -> slightly lower sens, clamped +-30
-  const dpiAdj = dpi>500 ? -8 : dpi<300 ? 8 : 0;
-  const style = input.play_style||input.style||'balanced';
-  const styleAdj = style==='fast' ? 8 : style==='controlled' ? -8 : 0;
-  const out={};
-  for(const k of Object.keys(base)){
-    let v=base[k]+dpiAdj+styleAdj;
-    v=Math.max(base[k]-30, Math.min(base[k]+30, v));
-    out[k]=Math.round(v);
+function calcEngine(input, tier){
+  tier = tier||'standard';
+  const ramRaw = String(input.ram_gb||input.ram||'4');
+  const ram = parseFloat(ramRaw.replace(/[^0-9.]/g,''))||4;
+  const refresh = parseInt(input.refresh_rate||input.refresh||60)||60;
+  const dpiInput = parseInt(input.dpi||400)||400;
+  const fingers = parseInt(input.fingers||2)||2;
+  const style = (input.play_style||input.style||'balanced').toLowerCase();
+  const weapon = String(input.weapon_category||input.weapon||'').toLowerCase();
+  const drag = input.drag_preference||'balanced';
+  // Device class from research: low-end needs HIGHER sensi (lag + low touch sampling), high-end needs LOWER (smoother, more stable)
+  let deviceClass='mid';
+  if(ram<=4) deviceClass='low';
+  else if(ram<=8) deviceClass='mid';
+  else deviceClass='high';
+  const BASE = {
+    low:  {general:188, red_dot:182, scope_2x:168, scope_4x:158, sniper:108, free_look:172},
+    mid:  {general:174, red_dot:168, scope_2x:158, scope_4x:146, sniper:92,  free_look:152},
+    high: {general:158, red_dot:152, scope_2x:144, scope_4x:134, sniper:78,  free_look:138}
+  };
+  const clamp=(v)=>Math.max(0, Math.min(200, Math.round(v)));
+  let out, dpiRec, fire, hud, explanations=[];
+  if(tier==='free'){
+    // FREE PREVIEW: generic, NOT device-calibrated, deliberately weaker so paid is better
+    const g=BASE.mid;
+    out={general:clamp(g.general-28), red_dot:clamp(g.red_dot-28), scope_2x:clamp(g.scope_2x-28), scope_4x:clamp(g.scope_4x-28), sniper:65, free_look:100};
+    dpiRec=400; fire=50;
+    hud='Free preview - generic. Paid profiles are calibrated to your phone.';
+    explanations=['FREE PREVIEW on 0-200 scale - generic mid-phone values minus 28, no device calibration.','Standard (N500) is calibrated to your RAM / refresh rate / DPI. Pro (N1000) adds drag boost + weapon tuning.','Sniper and Free Look are locked low in preview.'];
+    return {general:out.general, red_dot:out.red_dot, scope_2x:out.scope_2x, scope_4x:out.scope_4x, sniper:out.sniper, free_look:out.free_look, fire_button_size:fire, dpi_recommended:dpiRec, hud_recommendation:hud, explanations, device_class:'preview-generic', tier:'free', disclaimer:'Preview only. Paid profiles are higher and device-calibrated.'};
   }
-  const fire = parseInt(input.fire_button_size||52);
-  return {general:out.general, red_dot:out.red_dot, scope_2x:out.scope_2x, scope_4x:out.scope_4x, sniper:out.sniper, free_look:out.free_look, fire_button_size:fire, dpi_recommended: dpi||400, hud_recommendation:'3-finger HUD, fire button '+fire+', drag '+ (input.drag_preference||'balanced'), explanations:[`Base ${base.general} adjusted by DPI ${dpi} (${dpiAdj}) and style ${style} (${styleAdj})`, 'Max change +-30 applied'], disclaimer:'Sensitivity improves control. It does not guarantee headshots.'};
+  // STANDARD + PRO share device-calibrated base
+  const b=BASE[deviceClass];
+  out={...b};
+  // Playstyle
+  const styleAdj = style.includes('fast')||style.includes('rush')||style.includes('aggressive') ? 6 : (style.includes('control')||style.includes('sniper')||style.includes('precise') ? -6 : 0);
+  out.general+=styleAdj; out.red_dot+=styleAdj;
+  // Fingers: 2-finger thumb-only needs more General to drag, 4-finger claw is steadier so slightly lower Red Dot
+  if(fingers<=2){ out.general+=5; } else if(fingers>=4){ out.red_dot-=4; }
+  // DPI: low phone DPI needs higher in-game sensi to drag same distance
+  if(dpiInput<360){ out.general+=6; out.red_dot+=4; } else if(dpiInput>560){ out.general-=5; out.red_dot-=4; }
+  // Refresh: 120Hz is smoother so slightly lower, 60Hz needs boost to compensate lag
+  if(refresh>=120){ out.general-=4; out.red_dot-=3; } else if(refresh<=60){ out.general+=4; out.red_dot+=3; }
+  explanations.push(`Device: ${deviceClass.toUpperCase()} (${ram}GB RAM, ${refresh}Hz) - base General ${b.general} on 0-200 scale. Low-end phones get higher sensi to compensate for lag, high-end get lower for stability.`);
+  explanations.push(`Playstyle ${style} (${styleAdj>=0?'+':''}${styleAdj}), ${fingers}-finger grip, phone DPI ${dpiInput} - adjusted General/Red Dot.`);
+  if(tier==='pro'){
+    // PRO: drag boost + weapon tuning - this is why Pro feels faster than Standard
+    out.general+=10; out.red_dot+=8; out.free_look+=8;
+    let wNote='Pro drag boost: +10 General / +8 Red Dot for faster upward drag headshots.';
+    if(weapon.includes('smg')||weapon.includes('shotgun')||weapon.includes('mp40')||weapon.includes('m1887')||weapon.includes('close')||weapon.includes('rush')){
+      out.general+=8; out.red_dot+=6; out.sniper-=5; wNote+=' Close-range weapon (SMG/Shotgun) - extra +8 General for close drag.';
+    } else if(weapon.includes('sniper')||weapon.includes('awm')||weapon.includes('kar98')){
+      out.sniper-=8; out.free_look+=6; out.general-=4; wNote+=' Sniper weapon - Sniper -8 for stable long shots, Free Look +6 for awareness.';
+    } else if(weapon.includes('ar')||weapon.includes('rifle')||weapon.includes('ak')||weapon.includes('m4')){
+      out.general+=4; wNote+=' AR/Rifle - balanced +4 General.';
+    } else {
+      out.general+=4; wNote+=' Balanced weapon - +4 General.';
+    }
+    explanations.push(wNote);
+    dpiRec = deviceClass==='low'?520 : deviceClass==='mid'?580 : 640;
+    fire = fingers<=2?44 : fingers===3?46 : 48;
+    hud=`PRO HUD: ${fingers}-finger claw, fire button ${fire}% low bottom-right (pro range 42-48%), drag ${drag}. DPI ${dpiRec} - higher DPI = faster drag, so in-game sensi is tuned to match.`;
+    explanations.push(`Pro DPI ${dpiRec} + fire button ${fire}% - smaller fire button = shorter drag distance = faster headshot flick.`);
+    explanations.push('Pro also gets tuned Sniper + Free Look. Standard does not get weapon tuning or drag boost.');
+  } else {
+    // STANDARD
+    dpiRec = deviceClass==='low'?480 : deviceClass==='mid'?560 : 600;
+    fire = fingers<=2?46 : fingers===3?50 : 52;
+    hud=`STANDARD HUD: ${fingers}-finger, fire button ${fire}%, drag ${drag}. DPI ${dpiRec} calibrated to ${deviceClass} device.`;
+    explanations.push(`Standard DPI ${dpiRec} + fire button ${fire}% - calibrated to your phone, no weapon tuning.`);
+    explanations.push('Upgrade to Pro for +10 General drag boost + weapon-specific tuning + smaller fire button.');
+  }
+  for(const k of Object.keys(out)) out[k]=clamp(out[k]);
+  return {general:out.general, red_dot:out.red_dot, scope_2x:out.scope_2x, scope_4x:out.scope_4x, sniper:out.sniper, free_look:out.free_look, fire_button_size:fire, dpi_recommended:dpiRec, hud_recommendation:hud, explanations, device_class:deviceClass, tier, disclaimer:'Sensitivity improves control. It does not guarantee headshots. Test in Training Ground, adjust +-5 if it overshoots.'};
 }
 async function handleApi(request, env, url){
   const path=url.pathname; const method=request.method;
@@ -226,7 +285,7 @@ async function handleApi(request, env, url){
   }
   // --- ENGINE (no auth) ---
   if(path==='/api/engine/calculate' && method==='POST'){
-    const result=calcEngine(body);
+    const result=calcEngine(body, 'free');
     return json({ok:true, result});
   }
   // --- AUTH REGISTER ---
@@ -281,14 +340,16 @@ async function handleApi(request, env, url){
     let res=null;
     try{ res=await env.DB.prepare('SELECT * FROM generated_results WHERE order_id=?').bind(order.id).first(); }catch(e){}
     if(!res){ try{ res=await env.DB.prepare('SELECT * FROM results WHERE order_id=?').bind(order.id).first(); }catch(e){} }
-    if(!res){
+    const needsRegen = res && (res.engine_version!=='v3.0' || (res.settings_json && JSON.parse(res.settings_json).general<130));
+    if(!res || needsRegen){
+      if(needsRegen){ try{ await env.DB.prepare('DELETE FROM generated_results WHERE order_id=?').bind(order.id).run(); }catch(e){} try{ await env.DB.prepare('DELETE FROM results WHERE order_id=?').bind(order.id).run(); }catch(e){} }
       const input=order.device_input_json?JSON.parse(order.device_input_json):{};
-      const settings=calcEngine(input);
+      const settings=calcEngine(input, order.product_id==='prod_pro'?'pro':'standard');
       const rid=genId('res');
-      try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v2080', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v2080', new Date().toISOString()).run(); }catch(e2){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v2080', new Date().toISOString()).run(); }catch(e3){} } }
+      try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v3.0', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v3.0', new Date().toISOString()).run(); }catch(e2){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v3.0', new Date().toISOString()).run(); }catch(e3){} } }
       try{ res=await env.DB.prepare('SELECT * FROM generated_results WHERE order_id=?').bind(order.id).first(); }catch(e){}
       if(!res){ try{ res=await env.DB.prepare('SELECT * FROM results WHERE order_id=?').bind(order.id).first(); }catch(e){} }
-      if(!res) res={id:rid, order_id:order.id, user_id:order.user_id, profile_name:order.product_name_snapshot+' Profile', settings_json:JSON.stringify(settings), engine_version:'v2080', created_at:new Date().toISOString()};
+      if(!res) res={id:rid, order_id:order.id, user_id:order.user_id, profile_name:order.product_name_snapshot+' Profile', settings_json:JSON.stringify(settings), engine_version:'v3.0', created_at:new Date().toISOString()};
     }
     const parsed={...res, settings_json: typeof res.settings_json==='string'?JSON.parse(res.settings_json):res.settings_json};
     return json({ok:true, result: parsed});
@@ -332,9 +393,9 @@ async function handleApi(request, env, url){
         if(order && order.status!=='paid'){
           await env.DB.prepare('UPDATE orders SET status=? WHERE id=?').bind('paid', order.id).run();
           const input=order.device_input_json?JSON.parse(order.device_input_json):{};
-          const settings=calcEngine(input);
+          const settings=calcEngine(input, order.product_id==='prod_pro'?'pro':'standard');
           const rid=genId('res');
-          try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v2080', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v2080', new Date().toISOString()).run(); }catch(e2){} }
+          try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v3.0', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v3.0', new Date().toISOString()).run(); }catch(e2){} }
         }
       }
     }
@@ -357,9 +418,9 @@ async function handleApi(request, env, url){
           if(order && order.status!=='paid'){
             await env.DB.prepare('UPDATE orders SET status=? WHERE id=?').bind('paid', order.id).run();
             const input=order.device_input_json?JSON.parse(order.device_input_json):{};
-            const settings=calcEngine(input);
+            const settings=calcEngine(input, order.product_id==='prod_pro'?'pro':'standard');
             const rid=genId('res');
-            try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v2080', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v2080', new Date().toISOString()).run(); }catch(e2){} }
+            try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v3.0', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v3.0', new Date().toISOString()).run(); }catch(e2){} }
           }
         }
       }
