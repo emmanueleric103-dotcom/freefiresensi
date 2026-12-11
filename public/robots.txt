@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /account
+Disallow: /account.html
+Disallow: /admin
+Disallow: /admin.html
+Disallow: /api/
+Disallow: /login
+Disallow: /register
+
+Sitemap: https://freefiresensitivity.hefge.cloud/sitemap.xml

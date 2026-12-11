@@ -11,13 +11,24 @@ export default {
       try { return await handleApi(request, env, url); }
       catch(e){ return json({ok:false, error:'Server error: '+e.message}, 500); }
     }
+    // SEO: sitemap + robots - serve with correct content-type
+    if(path==='/sitemap.xml' || path==='/robots.txt'){
+      try{
+        if(env.ASSETS){
+          const r=await env.ASSETS.fetch(request);
+          const ct = path.endsWith('.xml') ? 'application/xml; charset=utf-8' : 'text/plain; charset=utf-8';
+          const body=await r.text();
+          return new Response(body, {status:200, headers:{'Content-Type':ct, 'Cache-Control':'public, max-age=3600'}});
+        }
+      }catch(e){}
+    }
     // Static assets (Cloudflare Assets binding)
     try {
       if (env.ASSETS) {
         let res = await env.ASSETS.fetch(request);
         // SPA fallback for clean URLs like /login (without .html)
         if (res.status === 404) {
-          const map = {'/':'/index.html','/login':'/login.html','/register':'/register.html','/customize':'/customize.html','/packages':'/packages.html','/account':'/account.html','/admin':'/admin.html'};
+          const map = {'/':'/index.html','/login':'/login.html','/register':'/register.html','/customize':'/customize.html','/packages':'/packages.html','/account':'/account.html','/admin':'/admin.html','/faq':'/faq.html','/privacy':'/privacy.html','/terms':'/terms.html','/about':'/about.html','/free-fire-sensitivity-calculator':'/free-fire-sensitivity-calculator.html','/best-free-fire-sensitivity-android':'/best-free-fire-sensitivity-android.html','/free-fire-headshot-settings':'/free-fire-headshot-settings.html','/free-fire-sensitivity-guide':'/free-fire-sensitivity-guide.html'};
           if (map[path]) { const r2 = new Request(new URL(map[path], url.origin), request); res = await env.ASSETS.fetch(r2); }
         }
         return res;
