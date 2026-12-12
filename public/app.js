@@ -49,7 +49,7 @@ function initCustomize(){
     if(!card) return;
     if(!p){ card.style.display='none'; return; }
     card.style.display='block';
-    card.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><span class="badge green">SAVED PHONE INFO • AUTO-FILLED</span><h3 style="margin:8px 0 4px">${esc(p.brand)} ${esc(p.model)}</h3><p class="muted" style="margin:0">${esc(p.screen)}" screen • ${p.refresh}Hz refresh • ${p.touch}Hz touch • ${p.ram}GB RAM • Chipset tier ${p.tier}/5 • ${p.weight}g</p></div><div style="text-align:right"><div class="price" style="font-size:18px">Auto DPI</div><p class="muted small" style="margin:0">Calculated after FPS pick</p></div></div><p class="muted small" style="margin:8px 0 0">You did not type this — it was saved in HEFGE phone database. Engine v4 uses it to calculate.</p>`;
+    card.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><span class="badge green">SAVED PHONE INFO • AUTO-FILLED</span><h3 style="margin:8px 0 4px">${esc(p.brand)} ${esc(p.model)}</h3><p class="muted" style="margin:0">${esc(p.screen)}" screen • ${p.refresh}Hz refresh • ${p.touch}Hz touch • ${p.ram}GB RAM • Chipset tier ${p.tier}/5 • ${p.weight}g</p></div><div style="text-align:right"><div class="price" style="font-size:18px">Auto DPI</div><p class="muted small" style="margin:0">Calculated after FPS pick</p></div></div><p class="muted small" style="margin:8px 0 0">Saved specs. Engine uses them to calculate.</p>`;
     const dpiEl=document.getElementById('dpi'); if(dpiEl){ const fps=parseInt(document.getElementById('fps')?.value||60); let dpi = (isPro?442:424) + (p.screen-6.6)*18 + (p.tier-3)*4 - (fps-60)*0.15; dpiEl.value=Math.max(400,Math.min(480,Math.round(dpi))); }
     const fireEl=document.getElementById('fire'); if(fireEl){ const g=document.getElementById('grip')?.value||'claw4'; let f=g==='thumb2'?54:g==='claw3'?50:g==='claw4'?47:g==='claw5'?46:48; if(isPro) f-=2; fireEl.value=f; }
   }
@@ -82,7 +82,7 @@ function initCustomize(){
       refresh_rate: p? p.refresh : (parseInt(document.getElementById('refresh')?.value||60)||60),
       refresh: p? p.refresh : (parseInt(document.getElementById('refresh')?.value||60)||60),
       touch_sampling: p? p.touch : (parseInt(document.getElementById('touchInput')?.value||180)||180),
-      phone_tier: p? p.tier : 3, chipset_tier: p? p.tier : 3,
+      phone_tier: p? p.tier : (function(){ const b=(document.getElementById('manu')?.value||'').toLowerCase(); if(['apple','google','oneplus'].some(x=>b.includes(x))) return 5; if(['samsung','xiaomi','vivo','oppo','honor','huawei','motorola','nokia'].some(x=>b.includes(x))) return 3; return 2; })(), chipset_tier: p? p.tier : (function(){ const b=(document.getElementById('manu')?.value||'').toLowerCase(); if(['apple','google','oneplus'].some(x=>b.includes(x))) return 5; if(['samsung','xiaomi','vivo','oppo','honor','huawei','motorola','nokia'].some(x=>b.includes(x))) return 3; return 2; })(),
       ram_gb: p? p.ram : (document.getElementById('ram')?.value||4), ram: p? p.ram : (document.getElementById('ram')?.value||4),
       frame_rate: document.getElementById('fps')?.value||60, fps: document.getElementById('fps')?.value||60,
       graphics: document.getElementById('graphics')?.value||'smooth',
@@ -99,7 +99,7 @@ function initCustomize(){
   function renderFreeOnly(freeR){
     const c=collect();
     const rows=[['GENERAL',freeR.general],['RED DOT',freeR.red_dot],['2X SCOPE',freeR.scope_2x],['4X SCOPE',freeR.scope_4x],['SNIPER',freeR.sniper],['FREE LOOK',freeR.free_look]];
-    return `<div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><span class="badge">FREE PREVIEW • GENERIC</span><h3 style="margin:8px 0 2px">YOUR FREE SENSITIVITY</h3><p class="muted small" style="margin:0">${esc(c.phone_label||'Phone not selected')} • ${esc(String(c.frame_rate))} FPS • ${esc(c.grip)} • ${esc(c.play_style)}</p></div><span style="font-size:12px;color:var(--muted)">DPI ${freeR.dpi_recommended} • Fire ${freeR.fire_button_size}%</span></div><div style="margin-top:14px;display:grid;gap:0">${rows.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:11px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span style="font-size:20px;font-weight:900">${r[1]}</span></div>`).join('')}</div><p class="muted small" style="margin-top:12px">Free is generic — no phone calibration, no FPS correction. Test it in Training Ground.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-outline" id="dlFreeBtn">DOWNLOAD FREE PREVIEW (.txt)</button></div></div><div class="panel" style="margin-top:12px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><span class="badge">STANDARD • ₦500 • LOCKED 🔒</span><h3 style="margin:8px 0 2px">CALIBRATED TO YOUR PHONE + FPS</h3><p class="muted small" style="margin:0">Phone + FPS + grip calibrated. Numbers hidden until payment.</p></div></div><div style="margin-top:12px;display:grid;gap:0;opacity:.45;filter:blur(3px);user-select:none">${rows.map(r=>`<div style="display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span>•••</span></div>`).join('')}</div><button class="btn full" style="margin-top:12px" onclick="document.getElementById('buyBtn')?.click()">UNLOCK STANDARD — ₦500 →</button></div><div class="panel" style="margin-top:12px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><span class="badge">PRO • ₦1,000 • LOCKED 🔒</span><h3 style="margin:8px 0 2px">WEAPON + GYRO + STABILITY TUNING</h3><p class="muted small" style="margin:0">Steadier scope, faster flick, gyro tuning. Numbers hidden until payment.</p></div></div><div style="margin-top:12px;display:grid;gap:0;opacity:.45;filter:blur(3px);user-select:none">${rows.map(r=>`<div style="display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span>•••</span></div>`).join('')}</div><button class="btn full" style="margin-top:12px" onclick="document.getElementById('buyBtn')?.click()">UNLOCK PRO — ₦1,000 →</button></div><p class="muted small" style="margin-top:10px">Why pay? Free = generic. Standard = calibrated to your exact phone + FPS. Pro = + weapon + gyro + steadier scope. You pay once, you get full settings + DPI + download in My Account.</p>`;
+    return `<div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><span class="badge">FREE PREVIEW • GENERIC</span><h3 style="margin:8px 0 2px">YOUR FREE SENSITIVITY</h3><p class="muted small" style="margin:0">${esc(c.phone_label||'Phone not selected')} • ${esc(String(c.frame_rate))} FPS • ${esc(c.grip)} • ${esc(c.play_style)}</p><p class="muted small" style="margin:6px 0 0"><b style="color:#fff">${esc(freeR.deviceLabel||'')} — Device score ${freeR.deviceAdj>=0?'+':''}${freeR.deviceAdj||0}</b> — This is why your numbers differ from other phones. Budget + slow touch = higher. Flagship + fast touch = lower.</p></div><span style="font-size:12px;color:var(--muted)">DPI ${freeR.dpi_recommended} • Fire ${freeR.fire_button_size}%</span></div><div style="margin-top:14px;display:grid;gap:0">${rows.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:11px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span style="font-size:20px;font-weight:900">${r[1]}</span></div>`).join('')}</div><p class="muted small" style="margin-top:12px">Free preview. Test in Training Ground.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-outline" id="dlFreeBtn">DOWNLOAD FREE PREVIEW (.txt)</button></div></div><div class="panel" style="margin-top:12px"><div><span class="badge">STANDARD • ₦500 • LOCKED 🔒</span><h3 style="margin:8px 0 2px">STANDARD — ₦500</h3><p class="muted small" style="margin:0">Full settings after payment.</p></div><div style="margin-top:12px;display:grid;gap:0;opacity:.45;filter:blur(3px);user-select:none">${rows.map(r=>`<div style="display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span>•••</span></div>`).join('')}</div><button class="btn full" style="margin-top:12px" onclick="window.hefgeUnlock('prod_basic')">PAY — STANDARD ₦500 →</button></div><div class="panel" style="margin-top:12px"><div><span class="badge">PRO • ₦1,000 • LOCKED 🔒</span><h3 style="margin:8px 0 2px">PRO — ₦1,000</h3><p class="muted small" style="margin:0">Full settings after payment.</p></div><div style="margin-top:12px;display:grid;gap:0;opacity:.45;filter:blur(3px);user-select:none">${rows.map(r=>`<div style="display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span>•••</span></div>`).join('')}</div><button class="btn full" style="margin-top:12px" onclick="window.hefgeUnlock('prod_pro')">PAY — PRO ₦1,000 →</button></div><p class="muted small" style="margin-top:10px">Pay once. Full settings in My Account after payment.</p>`;
   }
   window.hefgeDownload = function(settings, tierLabel){
     const c=collect();
@@ -116,16 +116,36 @@ function initCustomize(){
       const dlF=document.getElementById('dlFreeBtn'); if(dlF) dlF.onclick=()=>window.hefgeDownload(f.data.result,'FREE-PREVIEW');
     }catch(e){ if(box) box.innerHTML='<p>Network error. Try again.</p>'; }
   }; }
-  const buy=document.getElementById('buyBtn'); if(buy) buy.onclick=()=>{
+
+  // DIRECT PAY: Unlock button -> create order -> Paystack checkout at once. No second button.
+  window.hefgeUnlock = async function(productId){
     try{ localStorage.setItem('hefge_draft', JSON.stringify(collect())); }catch{}
     if(!getToken()){
-      const m=document.getElementById('authMsg'); if(m) m.innerHTML='<b style="color:#FFD166">Please sign in on the next page. Your form is saved, you will come back here.</b>';
-      localStorage.setItem('hefge_return_to', '/customize.html?product='+pid);
-      setTimeout(()=>{ location.href='/login.html?return='+encodeURIComponent('/customize.html?product='+pid); }, 600);
+      localStorage.setItem('hefge_return_to', '/customize.html?product='+productId);
+      location.href='/login.html?return='+encodeURIComponent('/customize.html?product='+productId);
       return;
     }
-    checkout(pid);
+    const box=document.getElementById('checkoutBox');
+    if(box) box.innerHTML='<div class="panel"><b>OPENING PAYSTACK…</b><p class="muted small">Creating your order, then redirecting to secure Paystack checkout. Do not close this page.</p></div>';
+    document.getElementById('checkoutBox')?.scrollIntoView({behavior:'smooth'});
+    const o=await api('/api/orders',{method:'POST', body:JSON.stringify({product_id:productId, device_input:collect()})});
+    if(!o.data.ok){
+      if(o.status===401){ localStorage.removeItem('hefge_token'); localStorage.setItem('hefge_return_to','/customize.html?product='+productId); location.href='/login.html?return='+encodeURIComponent('/customize.html?product='+productId); return; }
+      if(box) box.innerHTML='<div class="panel"><b>COULD NOT START PAYMENT</b><p class="muted">'+esc(o.data.error||'Order failed')+'</p></div>';
+      return;
+    }
+    const order=o.data.order;
+    const p=await api('/api/payments/initiate',{method:'POST', body:JSON.stringify({order_id:order.id})});
+    if(p.data.ok && p.data.checkout_url){ location.href=p.data.checkout_url; return; }
+    // Fallback: show one PAY button if Paystack did not return a link
+    if(box) box.innerHTML=`<div class="panel"><b>ORDER ${esc(order.id)} — ₦${Math.round((order.price_kobo||0)/100).toLocaleString()}</b><p class="muted small">Order saved. Tap to open Paystack.</p><button class="btn full" id="payBtn2">PAY WITH PAYSTACK →</button></div>`;
+    document.getElementById('payBtn2').onclick=async()=>{
+      const p2=await api('/api/payments/initiate',{method:'POST', body:JSON.stringify({order_id:order.id})});
+      if(p2.data.ok && p2.data.checkout_url) location.href=p2.data.checkout_url;
+      else if(box) box.innerHTML='<div class="panel"><b>Paystack not connected yet.</b><p class="muted small">'+esc(p2.data.error||'Check Paystack secrets in Cloudflare, then try again.')+'</p></div>';
+    };
   };
+  const buy=document.getElementById('buyBtn'); if(buy) buy.onclick=()=>{ window.hefgeUnlock(pid); };
   async function checkout(productId){
     const o=await api('/api/orders',{method:'POST', body:JSON.stringify({product_id:productId, device_input:collect()})});
     if(!o.data.ok){

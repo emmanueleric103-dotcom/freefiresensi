@@ -230,19 +230,19 @@ function calcEngine(input, tier){
   if(tier==='basic') tier='standard';
   const clamp=(v,lo,hi)=>Math.max(lo, Math.min(hi, Math.round(v)));
   const clamp200=(v)=>clamp(v,0,200);
-  // --- Resolve phone (from saved DB via frontend, or manual fallback) ---
   const brand = String(input.manufacturer||input.brand||'').trim();
   const model = String(input.model||'').trim();
   const screen = parseFloat(input.screen_inch||input.screen||input.screen_size||6.6)||6.6;
   const refresh = parseInt(input.refresh_rate||input.refresh||60)||60;
   const touch = parseInt(input.touch_sampling||input.touch||180)||180;
-  const phoneTier = parseInt(input.phone_tier||input.chipset_tier||input.tier||3)||3;
+  const weight = parseFloat(input.weight||190)||190;
+  const phoneTier = parseInt(input.phone_tier||input.chipset_tier||3)||3;
   const ram = parseFloat(String(input.ram_gb||input.ram||4).replace(/[^0-9.]/g,''))||4;
   const fps = clamp(parseInt(input.frame_rate||input.fps||60)||60, 30, 120);
-  const graphics = String(input.graphics||input.graphics_quality||'smooth').toLowerCase();
+  const graphics = String(input.graphics||'smooth').toLowerCase();
   const gripRaw = String(input.grip||'').toLowerCase();
   const fingers = parseInt(input.fingers|| (gripRaw.includes('5')?5: gripRaw.includes('4')?4: gripRaw.includes('3')?3: 2))||2;
-  const gyroOn = (String(input.gyro||input.gyro_enabled||'').toLowerCase()==='on' || String(input.gyro||'').toLowerCase()==='yes' || input.gyro_enabled===true || gripRaw.includes('gyro'));
+  const gyroOn = (String(input.gyro||'').toLowerCase()==='on' || input.gyro_enabled===true || gripRaw.includes('gyro'));
   let grip='thumb2';
   if(gripRaw.includes('gyro') && gripRaw.includes('claw')) grip='gyroClaw';
   else if(gripRaw.includes('gyro')) grip='gyroThumb';
@@ -255,110 +255,74 @@ function calcEngine(input, tier){
   const drag = String(input.drag_preference||input.drag||'balanced').toLowerCase();
   const condition = String(input.phone_condition||input.condition||'good').toLowerCase();
 
-  // --- FREE: generic, NO phone / FPS / grip calibration ---
+  // --- V5 DEVICE SCORE: this is why phones now differ ---
+  // Research: processor tier + RAM = biggest factor. Low-end needs up to +22 higher.
+  // Touch sampling next: 120Hz feels slow (+8), 360Hz feels fast (-9). Screen: bigger = longer swipe.
+  const chipsetAdj = phoneTier<=1?12 : phoneTier===2?7 : phoneTier===3?0 : phoneTier===4?-5 : -9;
+  const ramAdj = ram<=2?6 : ram<=4?3 : ram<=6?1 : ram<=8?0 : -2;
+  const touchAdj = touch<=120?8 : touch<=180?0 : touch<=240?-5 : touch<=360?-9 : -12;
+  const screenAdj = (screen-6.6)*10;
+  const refreshAdj = (refresh-60)*-0.03;
+  const weightAdj = (weight-190)*0.05;
+  const fpsAdj = -(fps-60)*0.22;
+  const deviceAdj = chipsetAdj + ramAdj + touchAdj + screenAdj + refreshAdj + weightAdj + fpsAdj;
+  const deviceClass = phoneTier<=2?'low':phoneTier===3?'mid':'high';
+  const deviceLabel = deviceClass==='low'?'Budget / Low-end':deviceClass==='mid'?'Mid-range':'Flagship / High-end';
+
+  // Grip + style adjustments (small, on top of device)
+  let gripAdj=0;
+  if(grip==='thumb2') gripAdj=5; else if(grip==='claw3') gripAdj=1; else if(grip==='claw4') gripAdj=-2; else if(grip==='claw5') gripAdj=-3; else if(grip==='gyroThumb') gripAdj=-4; else if(grip==='gyroClaw') gripAdj=-6;
+  let styleAdj=0, sniperStyleAdj=0;
+  if(playStyle.includes('rush')){ styleAdj=7; sniperStyleAdj=-8; }
+  else if(playStyle.includes('sniper')){ styleAdj=-6; sniperStyleAdj=-8; }
+  else if(playStyle.includes('support')){ styleAdj=-2; }
+
+  // FREE: now ALSO per-phone (60% of device effect) - so different phones show different Free, but still generic
   if(tier==='free'){
-    const out={general:132, red_dot:126, scope_2x:122, scope_4x:116, sniper:66, free_look:112};
+    const f = (base, mul)=>clamp(base + deviceAdj*0.6*mul + gripAdj*0.5, 70, 195);
+    const out={general:f(132,1), red_dot:f(126,0.9), scope_2x:f(122,0.8), scope_4x:f(116,0.7), sniper:f(66,0.5), free_look:f(112,0.8)};
     return {general:out.general, red_dot:out.red_dot, scope_2x:out.scope_2x, scope_4x:out.scope_4x, sniper:out.sniper, free_look:out.free_look,
-      fire_button_size:52, dpi_recommended:400, gyro_sensitivity: gyroOn?80:0, gyro_enabled: gyroOn,
-      hud_recommendation:'FREE PREVIEW - generic. No phone calibration, no FPS correction. Paid is calibrated to your exact phone + FPS.',
-      explanations:['FREE PREVIEW - generic mid-phone values. No FPS correction, no grip correction.','Standard (N500) adds phone + FPS + grip calibration. Pro (N1000) adds weapon + gyro + stability tuning.','Sniper + Free Look are locked low in preview.'],
-      device_class:'preview-generic', tier:'free', phone_label: (brand&&model?brand+' '+model:'Not selected'),
-      frame_rate: fps, fps_correction_pct: 0, disclaimer:'Preview only. Test in Training Ground.'};
+      fire_button_size:52, dpi_recommended:clamp(410 + deviceAdj*0.8, 390, 500), gyro_sensitivity: gyroOn?80:0, gyro_enabled: gyroOn,
+      hud_recommendation:'FREE PREVIEW - '+deviceLabel+'.',
+      explanations:['FREE PREVIEW - '+deviceLabel+' ('+ (brand&&model?brand+' '+model:'Phone') +'). Device score '+ (deviceAdj>=0?'+':'') + Math.round(deviceAdj) + '.','Paid is fully calibrated - Standard + Pro use full device score.'],
+      device_class:deviceClass, tier:'free', phone_label:(brand&&model?brand+' '+model:'Not selected'),
+      frame_rate:fps, fps_correction_pct:0, deviceAdj:Math.round(deviceAdj), deviceLabel, disclaimer:'Preview only.'};
   }
 
-  // --- TARGET EFFECTIVE (optimal feel) ---
-  const TARGET = tier==='pro'
-    ? {general:144, red_dot:142, scope_2x:138, scope_4x:132, sniper:84, free_look:142}
-    : {general:140, red_dot:136, scope_2x:132, scope_4x:126, sniper:76, free_look:130};
-  let t={...TARGET};
-  let notes=[];
-  // Play style
-  if(playStyle.includes('rush')||playStyle.includes('fast')||playStyle.includes('aggress')){
-    t.general+=7; t.red_dot+=6; t.scope_2x+=4; t.scope_4x+=2; t.sniper-=8; t.free_look+=6; notes.push('Rusher: +7 General for fast flick, Sniper -8 for stability on close fight.');
-  } else if(playStyle.includes('sniper')||playStyle.includes('precise')){
-    t.general-=6; t.red_dot-=5; t.scope_2x-=2; t.scope_4x-=2; t.sniper-=8; t.free_look+=8; notes.push('Sniper: -6 General for steady aim, Sniper -8 = steadier long shot (lower = more stable), Free Look +8 for awareness.');
-  } else if(playStyle.includes('support')){
-    t.general-=2; t.scope_2x+=2; t.scope_4x+=4; t.sniper+=2; t.free_look+=4; notes.push('Support: balanced, +4 4X for mid-range cover.');
-  } else { notes.push('Balanced: no play-style bias.'); }
-  // Grip
-  if(grip==='thumb2'){ t.general+=5; t.red_dot+=3; notes.push('Thumb 2-finger: +5 General - thumb travels short, needs more help.'); }
-  else if(grip==='claw3'){ t.general+=1; notes.push('Claw 3-finger: almost neutral, one extra finger for control.'); }
-  else if(grip==='claw4'){ t.general-=2; t.red_dot-=3; notes.push('Claw 4-finger: -2 General / -3 Red Dot - more fingers = more control, needs less raw.'); }
-  else if(grip==='claw5'){ t.general-=3; t.red_dot-=4; notes.push('Claw 5-finger: -3 General - full control, lower raw = steadier.'); }
-  else if(grip==='gyroThumb'){ t.general-=4; t.red_dot-=5; notes.push('Gyro + Thumb: -4 General - gyro does part of the aim, so in-game can be lower.'); }
-  else if(grip==='gyroClaw'){ t.general-=6; t.red_dot-=7; notes.push('Gyro + Claw: -6 General - most control, lowest raw needed.'); }
-  // Weapon - Pro full, Standard half (so Pro is clearly better, not just higher)
-  const wMul = tier==='pro'?1:0.5;
-  if(weapon.includes('smg')||weapon.includes('mp40')){
-    t.general+=4*wMul; t.red_dot+=3*wMul; t.sniper-=6*wMul; notes.push((tier==='pro'?'Pro weapon tuning: ':'Standard weapon: ')+'SMG +'+(4*wMul)+' General for close drag.');
-  } else if(weapon.includes('shotgun')||weapon.includes('m1887')){
-    t.general+=6*wMul; t.red_dot+=5*wMul; t.sniper-=8*wMul; t.scope_4x-=4*wMul; notes.push((tier==='pro'?'Pro weapon tuning: ':'Standard weapon: ')+'Shotgun +'+(6*wMul)+' General, Sniper -'+(8*wMul)+' for close flick.');
-  } else if(weapon.includes('sniper')||weapon.includes('awm')||weapon.includes('kar98')){
-    t.general-=4*wMul; t.red_dot-=3*wMul; t.sniper-=6*wMul; t.free_look+=6*wMul; notes.push((tier==='pro'?'Pro weapon tuning: ':'Standard weapon: ')+'Sniper -6 Sniper = steadier long shot, Free Look +6.');
-  } else if(weapon.includes('rifle')||weapon.includes('ar')||weapon.includes('ak')||weapon.includes('m4')){
-    t.general+=2*wMul; t.red_dot+=2*wMul; notes.push((tier==='pro'?'Pro weapon tuning: ':'Standard weapon: ')+'Rifle +2 General balanced.');
-  }
-  // Drag
-  if(drag.includes('fast')){ t.general+=4; t.red_dot+=3; notes.push('Fast drag: +4 General.'); }
-  else if(drag.includes('control')){ t.general-=4; t.red_dot-=3; t.sniper-=2; notes.push('Controlled drag: -4 General for less overshoot.'); }
-
-  // --- FPS CORRECTION - THE FIX ---
-  const fpsFactor = Math.pow(fps/60, 0.22); // 120fps=1.165 (16% stronger grip), 30fps=0.86
-  const fpsPct = Math.round((fpsFactor-1)*100);
-  const screenFactor = Math.pow(screen/6.6, 0.35);
-  const touchFactor = Math.pow(touch/180, 0.12);
-  let conditionAdj=0;
-  if(condition.includes('lag')||condition.includes('overheat')){ conditionAdj=6; notes.push('Phone lagging / overheating: +6 - real FPS drops when hot, so we compensate, but scope stays low for stability.'); }
-  else if(condition.includes('used')||condition.includes('1 year')){ conditionAdj=2; notes.push('Used phone (1yr+): +2 - battery + touch slightly weaker.'); }
-  else if(condition.includes('brand')||condition.includes('new')){ notes.push('Brand new phone: no age penalty.'); }
-  const tierAdj = phoneTier<=1?4 : phoneTier===2?2 : phoneTier===3?0 : phoneTier===4?-2 : -3;
-  if(phoneTier<=2) notes.push('Low / budget chipset: +'+tierAdj+' - chip lags, touch drops, needs small boost.');
-  if(phoneTier>=4) notes.push('Flagship chipset: '+tierAdj+' - very smooth, needs less raw.');
-  if(graphics.includes('ultra')) notes.push('Ultra graphics: heavier, small lag - we keep scope low for stability.');
-  if(graphics.includes('smooth')) notes.push('Smooth graphics: lightest, best FPS - calibration is most accurate.');
-
-  // Raw = target * screen / fps / touch + condition + tier
+  // PAID: TARGET + full deviceAdj per setting (different weight per scope)
+  const TARGET = tier==='pro' ? {general:144, red_dot:142, scope_2x:138, scope_4x:132, sniper:84, free_look:142} : {general:140, red_dot:136, scope_2x:132, scope_4x:126, sniper:76, free_look:130};
+  const W = {general:1, red_dot:0.9, scope_2x:0.8, scope_4x:0.7, sniper:0.5, free_look:0.8};
   let out={};
   for(const k of ['general','red_dot','scope_2x','scope_4x','sniper','free_look']){
-    let v = t[k] * screenFactor / fpsFactor / touchFactor + conditionAdj + tierAdj;
+    let v = TARGET[k] + deviceAdj*W[k] + gripAdj*W[k];
+    if(k==='general') v+=styleAdj; if(k==='sniper') v+=sniperStyleAdj; if(k==='free_look' && playStyle.includes('sniper')) v+=8;
+    if(k==='general' && (weapon.includes('shotgun'))) v+= (tier==='pro'?6:3);
+    if(k==='general' && (weapon.includes('smg'))) v+= (tier==='pro'?4:2);
+    if(k==='sniper' && tier==='pro') v*=0.97;
+    if((k==='scope_2x'||k==='scope_4x') && tier==='pro') v*=0.98;
     out[k]=v;
   }
-  // Pro stability: scope 2% lower for less recoil, sniper 3% lower - Pro feels STEADIER even though flick is faster
-  if(tier==='pro'){
-    out.scope_2x*=0.98; out.scope_4x*=0.98; out.sniper*=0.97;
-    notes.push('Pro stability: Scope 2X/4X -2%, Sniper -3% - less recoil, less shake. This is why Pro feels better, not because numbers are higher.');
-  }
-  // Caps - never let Pro fly past head like old engine (188)
-  const CAPS = tier==='pro'
-    ? {general:165, red_dot:162, scope_2x:158, scope_4x:152, sniper:110, free_look:155}
-    : {general:160, red_dot:158, scope_2x:154, scope_4x:148, sniper:105, free_look:148};
+  // Caps BY device class - so low-end is NOT squashed to same as flagship
+  const CAPS = deviceClass==='low' ? {general:195, red_dot:190, scope_2x:185, scope_4x:180, sniper:120, free_look:185}
+    : deviceClass==='mid' ? {general:180, red_dot:178, scope_2x:174, scope_4x:168, sniper:112, free_look:170}
+    : {general:170, red_dot:168, scope_2x:164, scope_4x:158, sniper:105, free_look:162};
   const FLOORS = {general:85, red_dot:80, scope_2x:78, scope_4x:72, sniper:45, free_look:85};
   for(const k of Object.keys(out)) out[k]=clamp(out[k], FLOORS[k], CAPS[k]);
-  // DPI - 400-480 sweet spot, NEVER 600+. Higher FPS = slightly lower DPI to stop shake.
-  let dpiBase = tier==='pro'?442:424;
-  let dpi = dpiBase + (screen-6.6)*18 + (phoneTier-3)*4 - (fps-60)*0.15 - (gyroOn?5:0) + (conditionAdj>4?4:0);
-  dpi = clamp(dpi, 400, 480);
-  // Fire button
+  let dpi = clamp(430 + deviceAdj*0.9 - (gyroOn?5:0), 390, 500);
   let fire = grip==='thumb2'?54 : grip==='claw3'?50 : grip==='claw4'?47 : grip==='claw5'?46 : grip.startsWith('gyro')?48 : 50;
-  if(tier==='pro') fire-=2; // Pro smaller = shorter drag = faster flick, but only -2 so it stays tappable
-  // Gyro sensitivity
+  if(tier==='pro') fire-=2;
   const gyroSens = gyroOn ? (tier==='pro'?108:96) : 0;
-  // HUD
-  const hud = tier==='pro'
-    ? `PRO HUD: ${grip} grip, fire button ${fire}% low bottom-right, drag ${drag}. DPI ${dpi} - tuned to ${fps} FPS + ${screen}" + ${refresh}Hz.`
-    : `STANDARD HUD: ${grip} grip, fire button ${fire}%, drag ${drag}. DPI ${dpi} calibrated to ${screen}" + ${refresh}Hz + ${fps} FPS.`;
   const explanations=[
-    `Phone: ${brand&&model?brand+' '+model:'Manual'} - ${screen}" , ${refresh}Hz refresh, ${touch}Hz touch, ${ram}GB RAM, chipset tier ${phoneTier}/5.`,
-    `Frame Rate: ${fps} FPS - grip is ${fpsPct>=0?'+':''}${fpsPct}% stronger than 60 FPS, so we ${fpsPct>0?'REDUCED':'INCREASED'} raw sensitivity by ${Math.abs(fpsPct)}% to keep the SAME feel. Old engine did the opposite - that is why Pro felt too high.`,
-    `Correction: Raw = Target x Screen(${screenFactor.toFixed(3)}) / FPS(${fpsFactor.toFixed(3)}) / Touch(${touchFactor.toFixed(3)}) + Condition(${conditionAdj}) + Chipset(${tierAdj}). Capped at General ${CAPS.general} so it never flies past head.`,
-    ...notes,
-    tier==='pro' ? 'Pro > Standard: Pro gets full weapon tuning + gyro tuning + stability (-2% scope) + Free Look. Standard gets half weapon tuning, no gyro tuning.' : 'Standard > Free: Standard is calibrated to your phone + FPS + grip. Free is generic with no calibration.',
-    'Test in Training Ground: drag up slowly. If it goes past head, -5 General. If it stops below head, +5 General. Do not change DPI and in-game at same time.'
+    (brand&&model?brand+' '+model:'Phone')+' - '+deviceLabel+' | '+screen+'" | '+refresh+'Hz | '+touch+'Hz touch | '+ram+'GB | Tier '+phoneTier+'/5.',
+    'Device score '+ (deviceAdj>=0?'+':'') + Math.round(deviceAdj) +' = Chipset '+(chipsetAdj>=0?'+':'')+chipsetAdj+' + RAM '+(ramAdj>=0?'+':'')+ramAdj+' + Touch '+(touchAdj>=0?'+':'')+touchAdj+' + Screen '+(screenAdj>=0?'+':'')+Math.round(screenAdj)+' + FPS '+(fpsAdj>=0?'+':'')+Math.round(fpsAdj)+'.',
+    'Why different from other phones: a budget phone with slow touch needs higher numbers to drag same distance. A flagship with fast touch needs lower numbers or it overshoots.',
+    'Test in Training Ground: drag up slowly. If past head, -5 General. If below head, +5 General.'
   ];
   return {general:clamp200(out.general), red_dot:clamp200(out.red_dot), scope_2x:clamp200(out.scope_2x), scope_4x:clamp200(out.scope_4x), sniper:clamp200(out.sniper), free_look:clamp200(out.free_look),
     fire_button_size:fire, dpi_recommended:dpi, gyro_sensitivity:gyroSens, gyro_enabled:gyroOn,
-    hud_recommendation:hud, explanations, device_class: phoneTier<=2?'low':phoneTier===3?'mid':'high', tier,
-    phone_label:(brand&&model?brand+' '+model:'Manual'), frame_rate:fps, fps_correction_pct: fpsPct,
+    hud_recommendation:(tier==='pro'?'PRO':'STANDARD')+' HUD: '+grip+' grip, fire '+fire+'%, DPI '+dpi+'.',
+    explanations, device_class:deviceClass, tier, phone_label:(brand&&model?brand+' '+model:'Manual'),
+    frame_rate:fps, fps_correction_pct:Math.round(fpsAdj), deviceAdj:Math.round(deviceAdj), deviceLabel,
     phone_info:{brand, model, screen, refresh, touch, tier:phoneTier, ram, fps, graphics, grip, gyro:gyroOn, condition},
     disclaimer:'Sensitivity improves control. It does not guarantee headshots. Test in Training Ground, adjust +-5 if it overshoots.'};
 }
