@@ -378,7 +378,8 @@ async function handleApi(request, env, url){
   }
   // --- ENGINE (no auth) ---
   if(path==='/api/engine/calculate' && method==='POST'){
-    const result=calcEngine(body, body.tier||'free');
+    if((body.tier||'free')!=='free') return json({ok:false, error:'Standard / Pro are locked. Pay to unlock - preview shows FREE only.'}, 403);
+    const result=calcEngine(body, 'free');
     return json({ok:true, result});
   }
   // --- AUTH REGISTER ---
