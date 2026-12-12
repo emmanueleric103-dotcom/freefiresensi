@@ -28,32 +28,100 @@ async function loadPacks(){
     return `<div class="panel ${isPro?'featured':''}"><div style="display:flex;justify-content:space-between;align-items:start"><h3 style="margin:0">${name}</h3>${isPro?'<span class="badge green">MOST POPULAR</span>':'<span class="badge">STARTER</span>'}</div><p class="muted">${esc(desc)}</p><div class="price">N${price.toLocaleString()} <small>/ PROFILE</small></div><ul class="features">${isPro?'<li>Everything in Standard</li><li>Sniper and Free Look</li><li>DPI + HUD guide</li>':'<li>General, Red Dot, 2X, 4X</li><li>Based on your phone</li><li>Copy-paste values</li>'}</ul><a class="btn ${isPro?'':'btn-outline'} full" href="/customize.html?product=${p.id}">CHOOSE ${name} &rarr;</a><p class="muted small" style="text-align:center">PAYSTACK &middot; VERIFIED UNLOCK</p></div>`;
   }).join('');
 }
+
 function initCustomize(){
   const params=new URLSearchParams(location.search); const pid=params.get('product')||'prod_basic'; const isPro=pid==='prod_pro';
   restoreDraft();
-  // NO background /api/me/orders check here - that was deleting the token and causing the loop.
   const am=document.getElementById('authMsg');
-  if(am){
-    const email=localStorage.getItem('hefge_email')||'';
-    am.innerHTML = getToken() ? `Signed in${email?' as <b>'+esc(email)+'</b>':''}. Tap <b>Payment</b> to continue. If Payment says sign in again, use the button below to re-check.` : 'Not signed in yet. Fill the form, tap Payment, sign in on the next page, and your details will be kept.';
+  if(am){ const email=localStorage.getItem('hefge_email')||''; am.innerHTML = getToken() ? `Signed in${email?' as <b>'+esc(email)+'</b>':''}. Tap <b>Payment</b> to continue.` : 'Not signed in yet. Fill the form, tap Payment, sign in on the next page, and your details will be kept.'; }
+  // --- PHONE DB ---
+  const brandSel=document.getElementById('brandSelect'), modelSel=document.getElementById('modelSelect'), searchEl=document.getElementById('phoneSearch'), card=document.getElementById('phoneCard');
+  let selectedPhone=null;
+  function brands(){ return [...new Set((window.HEFGE_PHONES||[]).map(p=>p[0]))].sort(); }
+  function fillBrands(){ if(!brandSel) return; brandSel.innerHTML='<option value="">Select brand…</option>'+brands().map(b=>`<option value="${esc(b)}">${esc(b)}</option>`).join(''); }
+  function fillModels(brand, filterText){
+    if(!modelSel) return;
+    let list=(window.HEFGE_PHONES||[]).filter(p=>!brand||p[0]===brand);
+    if(filterText) list=list.filter(p=>(p[1].toLowerCase().includes(filterText.toLowerCase())||p[0].toLowerCase().includes(filterText.toLowerCase())));
+    modelSel.innerHTML='<option value="">Select model… ('+list.length+' found)</option>'+list.map(p=>`<option value="${esc(p[0]+' | '+p[1])}">${esc(p[1])} — ${p[3]}Hz • ${p[2]}" • ${p[6]}GB</option>`).join('');
   }
-  ['manu','model','ram','refresh','dpi','fingers','style','weapon','drag','fire'].forEach(id=>{ const el=document.getElementById(id); if(el) el.addEventListener('input', saveDraft); });
+  function showPhone(p){
+    if(!card) return;
+    if(!p){ card.style.display='none'; return; }
+    card.style.display='block';
+    card.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><span class="badge green">SAVED PHONE INFO • AUTO-FILLED</span><h3 style="margin:8px 0 4px">${esc(p.brand)} ${esc(p.model)}</h3><p class="muted" style="margin:0">${esc(p.screen)}" screen • ${p.refresh}Hz refresh • ${p.touch}Hz touch • ${p.ram}GB RAM • Chipset tier ${p.tier}/5 • ${p.weight}g</p></div><div style="text-align:right"><div class="price" style="font-size:18px">Auto DPI</div><p class="muted small" style="margin:0">Calculated after FPS pick</p></div></div><p class="muted small" style="margin:8px 0 0">You did not type this — it was saved in HEFGE phone database. Engine v4 uses it to calculate.</p>`;
+    const dpiEl=document.getElementById('dpi'); if(dpiEl){ const fps=parseInt(document.getElementById('fps')?.value||60); let dpi = (isPro?442:424) + (p.screen-6.6)*18 + (p.tier-3)*4 - (fps-60)*0.15; dpiEl.value=Math.max(400,Math.min(480,Math.round(dpi))); }
+    const fireEl=document.getElementById('fire'); if(fireEl){ const g=document.getElementById('grip')?.value||'claw4'; let f=g==='thumb2'?54:g==='claw3'?50:g==='claw4'?47:g==='claw5'?46:48; if(isPro) f-=2; fireEl.value=f; }
+  }
+  fillBrands(); fillModels('');
+  if(brandSel) brandSel.onchange=()=>{ fillModels(brandSel.value, ''); selectedPhone=null; showPhone(null); };
+  if(modelSel) modelSel.onchange=()=>{
+    const key=modelSel.value; const p=window.HEFGE_PHONE_MAP?.[key]; selectedPhone=p||null;
+    if(p){ const m=document.getElementById('manu'); if(m) m.value=p.brand; const mo=document.getElementById('model'); if(mo) mo.value=p.model; const r=document.getElementById('ram'); if(r) r.value=p.ram; const rf=document.getElementById('refresh'); if(rf) rf.value=p.refresh; const ti=document.getElementById('touchInput'); if(ti) ti.value=p.touch; const sc=document.getElementById('screenInch'); if(sc) sc.value=p.screen; showPhone(p); }
+  };
+  if(searchEl) searchEl.oninput=()=>{ const q=searchEl.value.trim(); if(q.length>=2){ fillModels('', q); } };
+  const notBtn=document.getElementById('notListedBtn'); if(notBtn) notBtn.onclick=()=>{ const b=document.getElementById('manualBox'); if(b) b.style.display=b.style.display==='none'?'block':'none'; };
+  ['fps','grip'].forEach(id=>{ const el=document.getElementById(id); if(el) el.onchange=()=>{ if(selectedPhone) showPhone(selectedPhone); }; });
   api('/api/products').then(({data})=>{
     const el=document.getElementById('prodSummary'); if(!el) return;
     const prod=(data.products||[]).find(x=>x.id===pid) || (data.products||[])[0];
     if(!prod){ el.innerHTML='<p class="muted">Package not found.</p>'; return; }
     const price=Math.round(((prod && prod.price_kobo) || (isPro?100000:50000))/100); const name=isPro?'PRO':'STANDARD';
-    const desc = isPro ? 'Full profile + DPI and HUD guide. Everything in Standard + Sniper, Free Look.' : 'Basic sensitivity profile. General, Red Dot, 2X and 4X settings based on your phone.';
+    const desc = isPro ? 'Full profile + DPI + gyro + weapon tuning + stability. Everything in Standard + Sniper, Free Look.' : 'Phone + FPS + grip calibrated. General, Red Dot, 2X and 4X + DPI + HUD.';
     el.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><span class="badge">SELECTED PACKAGE</span><h3 style="margin:8px 0 4px">${name}</h3><p class="muted" style="margin:0">${esc(desc)}</p></div><div style="text-align:right"><div class="price">N${price.toLocaleString()}</div><p class="muted small" style="margin:0">PAYSTACK &middot; VERIFIED UNLOCK</p></div></div>`;
   });
-  function collect(){ return {manufacturer:document.getElementById('manu').value, model:document.getElementById('model').value, ram_gb:document.getElementById('ram').value, refresh_rate:document.getElementById('refresh').value, dpi:document.getElementById('dpi').value, fingers:document.getElementById('fingers').value, play_style:document.getElementById('style').value, weapon_category:document.getElementById('weapon').value, drag_preference:document.getElementById('drag').value, fire_button_size:document.getElementById('fire').value}; }
+  function collect(){
+    const p=selectedPhone;
+    const brand=document.getElementById('manu')?.value||p?.brand||brandSel?.value||'';
+    const model=document.getElementById('model')?.value||p?.model||'';
+    return {
+      manufacturer:brand, brand, model,
+      phone_id:p?.id||'', phone_label: p? p.brand+' '+p.model : (brand+' '+model),
+      screen_inch: p? p.screen : (parseFloat(document.getElementById('screenInch')?.value||6.6)||6.6),
+      screen: p? p.screen : (parseFloat(document.getElementById('screenInch')?.value||6.6)||6.6),
+      refresh_rate: p? p.refresh : (parseInt(document.getElementById('refresh')?.value||60)||60),
+      refresh: p? p.refresh : (parseInt(document.getElementById('refresh')?.value||60)||60),
+      touch_sampling: p? p.touch : (parseInt(document.getElementById('touchInput')?.value||180)||180),
+      phone_tier: p? p.tier : 3, chipset_tier: p? p.tier : 3,
+      ram_gb: p? p.ram : (document.getElementById('ram')?.value||4), ram: p? p.ram : (document.getElementById('ram')?.value||4),
+      frame_rate: document.getElementById('fps')?.value||60, fps: document.getElementById('fps')?.value||60,
+      graphics: document.getElementById('graphics')?.value||'smooth',
+      phone_condition: document.getElementById('condition')?.value||'good', condition: document.getElementById('condition')?.value||'good',
+      gyro: document.getElementById('gyro')?.value||'off', gyro_enabled: (document.getElementById('gyro')?.value==='on'),
+      grip: document.getElementById('grip')?.value||'claw4',
+      fingers: (document.getElementById('grip')?.value||'claw4').includes('5')?5:(document.getElementById('grip')?.value||'').includes('4')?4:(document.getElementById('grip')?.value||'').includes('3')?3:2,
+      play_style: document.getElementById('style')?.value||'balanced', style: document.getElementById('style')?.value||'balanced',
+      weapon_category: document.getElementById('weapon')?.value||'all', weapon: document.getElementById('weapon')?.value||'all',
+      drag_preference: document.getElementById('drag')?.value||'balanced', drag: document.getElementById('drag')?.value||'balanced',
+      dpi: document.getElementById('dpi')?.value||400, fire_button_size: document.getElementById('fire')?.value||50, fire: document.getElementById('fire')?.value||50
+    };
+  }
+  function renderTierTable(freeR, stdR, proR){
+    const rows=[['GENERAL',freeR.general,stdR.general,proR.general],['RED DOT',freeR.red_dot,stdR.red_dot,proR.red_dot],['2X SCOPE',freeR.scope_2x,stdR.scope_2x,proR.scope_2x],['4X SCOPE',freeR.scope_4x,stdR.scope_4x,proR.scope_4x],['SNIPER',freeR.sniper,stdR.sniper,proR.sniper],['FREE LOOK',freeR.free_look,stdR.free_look,proR.free_look]];
+    return `<div class="panel" style="background:#0A1120"><b>FREE vs STANDARD vs PRO — SAME PHONE, SAME FPS (${collect().frame_rate} FPS)</b><p class="muted small" style="margin:6px 0 0">Pro is NOT just higher. Look: Pro General is only +${proR.general-stdR.general} vs Standard, but Sniper is ${proR.sniper<stdR.sniper?'lower (steadier)':'higher'} and Free Look is +${proR.free_look-stdR.free_look} for awareness. Standard is +${stdR.general-freeR.general} vs Free because it is calibrated.</p><div style="overflow-x:auto;margin-top:12px"><table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr><th style="text-align:left;padding:8px;border-bottom:1px solid var(--line)">SETTING</th><th style="padding:8px;border-bottom:1px solid var(--line)">FREE<br><span style="font-weight:400;font-size:12px">Generic</span></th><th style="padding:8px;border-bottom:1px solid var(--line)">STANDARD ₦500<br><span style="font-weight:400;font-size:12px">DPI ${stdR.dpi_recommended}</span></th><th style="padding:8px;border-bottom:1px solid var(--line);color:#00FF88">PRO ₦1,000<br><span style="font-weight:400;font-size:12px">DPI ${proR.dpi_recommended}</span></th></tr></thead><tbody>${rows.map(r=>`<tr><td style="padding:8px;border-bottom:1px solid var(--line)"><b>${r[0]}</b></td><td style="text-align:center;padding:8px;border-bottom:1px solid var(--line);color:var(--muted)">${r[1]}</td><td style="text-align:center;padding:8px;border-bottom:1px solid var(--line)">${r[2]}</td><td style="text-align:center;padding:8px;border-bottom:1px solid var(--line);color:#00FF88"><b>${r[3]}</b></td></tr>`).join('')}</tbody></table></div><p class="muted" style="margin-top:10px"><b style="color:#fff">FPS correction:</b> ${esc(proR.explanations?.[1]||'')}</p><p class="muted">${proR.explanations?.slice(2,6).map(esc).join('<br>')}</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="btn btn-outline" id="dlFreeBtn">DOWNLOAD FREE PREVIEW (.txt)</button><button class="btn" id="dlProBtn">DOWNLOAD PRO PREVIEW (.txt)</button></div><p class="muted small">Free download is watermarked preview. Paid download (in My Account after payment) is full settings + HUD + how to apply, no watermark.</p></div>`;
+  }
+  window.hefgeDownload = function(settings, tierLabel){
+    const c=collect();
+    const txt = `HEFGE SENSITIVITY LAB - ${tierLabel} PROFILE - ENGINE v4.0\n==========================================\nPhone: ${c.phone_label||'Not selected'}\nScreen: ${c.screen_inch}" - Refresh ${c.refresh_rate}Hz - Touch ${c.touch_sampling}Hz - RAM ${c.ram_gb}GB\nFrame Rate: ${c.frame_rate} FPS - Graphics: ${c.graphics} - Condition: ${c.phone_condition}\nGrip: ${c.grip} - Play Style: ${c.play_style} - Weapon: ${c.weapon_category} - Drag: ${c.drag_preference} - Gyro: ${c.gyro}\n\nFULL SETTINGS (0-200)\nGeneral: ${settings.general}\nRed Dot: ${settings.red_dot}\n2X Scope: ${settings.scope_2x}\n4X Scope: ${settings.scope_4x}\nSniper Scope: ${settings.sniper}\nFree Look: ${settings.free_look}\n\nDPI: ${settings.dpi_recommended}\nGyro Sensitivity: ${settings.gyro_sensitivity||0} (${settings.gyro_enabled?'ON':'OFF'})\nFire Button Size: ${settings.fire_button_size}%\nHUD: ${settings.hud_recommendation}\n\nWHY THESE NUMBERS\n${(settings.explanations||[]).join('\n')}\n\nHOW TO APPLY IN FREE FIRE\n1. Open Free Fire > Settings (gear) > Sensitivity - type each number above.\n2. Settings > DPI / Display - set DPI to ${settings.dpi_recommended} (in phone Developer Options or game settings).\n3. Settings > Controls > Custom HUD - set Fire Button to ${settings.fire_button_size}%.\n4. Go to Training Ground - drag up slowly. If it goes past head, -5 General. If it stops below head, +5 General.\n5. Do NOT change DPI and in-game at same time.\n\nHEFGE SENSITIVITY LAB - Precision. Performance. Control.\nhttps://freefiresensitivity.hefge.cloud/\nSensitivity improves control. It does not guarantee headshots.\n`;
+    const blob=new Blob([txt],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`HEFGE-${tierLabel}-${(c.phone_label||'profile').replace(/[^A-Za-z0-9]+/g,'-')}.txt`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+  };
   const prev=document.getElementById('previewBtn'); if(prev) prev.onclick=async()=>{
-    const {data}=await api('/api/engine/calculate',{method:'POST', body:JSON.stringify(collect())});
-    if(!data.ok){ document.getElementById('preview').innerHTML='<p>'+esc(data.error||'Error')+'</p>'; return; }
-    const r=data.result; document.getElementById('preview').innerHTML=`<div class="panel"><b>FREE PREVIEW &mdash; GENERIC, NOT CALIBRATED - PAID IS HIGHER + DEVICE-TUNED</b><div class="spec-grid" style="margin-top:12px">${[['GENERAL',r.general],['RED DOT',r.red_dot],['2X',r.scope_2x],['4X',r.scope_4x],['SNIPER',r.sniper],['FREE LOOK',r.free_look]].map(([k,v])=>`<div class="spec"><label>${k}</label><b>${v}</b></div>`).join('')}</div><p class="muted">Fire Button ${r.fire_button_size} &middot; DPI ${r.dpi_recommended} &middot; ${esc(r.hud_recommendation)}</p><p class="muted">${r.explanations.map(esc).join('<br>')}</p></div>`;
+    const box=document.getElementById('preview'); if(box) box.innerHTML='<p class="muted">Calculating all 3 tiers for your phone + FPS…</p>';
+    const base=collect();
+    try{
+      const [f,s,p]=await Promise.all([
+        api('/api/engine/calculate',{method:'POST', body:JSON.stringify({...base, tier:'free'})}),
+        api('/api/engine/calculate',{method:'POST', body:JSON.stringify({...base, tier:'standard'})}),
+        api('/api/engine/calculate',{method:'POST', body:JSON.stringify({...base, tier:'pro'})}),
+      ]);
+      if(!f.data.ok||!s.data.ok||!p.data.ok){ if(box) box.innerHTML='<p>Engine error. Try again.</p>'; return; }
+      if(box) box.innerHTML=renderTierTable(f.data.result, s.data.result, p.data.result);
+      const dlF=document.getElementById('dlFreeBtn'); if(dlF) dlF.onclick=()=>window.hefgeDownload(f.data.result,'FREE-PREVIEW');
+      const dlP=document.getElementById('dlProBtn'); if(dlP) dlP.onclick=()=>window.hefgeDownload(p.data.result,'PRO-PREVIEW');
+    }catch(e){ if(box) box.innerHTML='<p>Network error. Try again.</p>'; }
   };
   const buy=document.getElementById('buyBtn'); if(buy) buy.onclick=()=>{
-    saveDraft();
+    try{ localStorage.setItem('hefge_draft', JSON.stringify(collect())); }catch{}
     if(!getToken()){
       const m=document.getElementById('authMsg'); if(m) m.innerHTML='<b style="color:#FFD166">Please sign in on the next page. Your form is saved, you will come back here.</b>';
       localStorage.setItem('hefge_return_to', '/customize.html?product='+pid);
@@ -67,9 +135,8 @@ function initCustomize(){
     if(!o.data.ok){
       const msg=(o.data.error||'Order failed'); const isAuth=/sign in|unauthorized|expired|invalid token|no token/i.test(msg)||o.status===401; const box=document.getElementById('checkoutBox');
       if(isAuth){
-        // Only here do we clear - user actually tried to pay and server rejected token
-        localStorage.removeItem('hefge_token'); updateAuthBtn(); saveDraft(); localStorage.setItem('hefge_return_to','/customize.html?product='+productId);
-        if(box) box.innerHTML=`<div class="panel"><b>SERVER SAID SESSION INVALID</b><p class="muted">Login worked but the server rejected the token when creating the order (status ${o.status}: ${esc(msg)}). This means JWT_SECRET on the Worker does not match the one used at login, or the token expired. Please sign in again. Your form is saved.</p><a class="btn" href="/login.html?return=${encodeURIComponent('/customize.html?product='+productId)}">SIGN IN AGAIN &rarr;</a></div>`;
+        localStorage.removeItem('hefge_token'); updateAuthBtn(); try{localStorage.setItem('hefge_draft', JSON.stringify(collect()));}catch{} localStorage.setItem('hefge_return_to','/customize.html?product='+productId);
+        if(box) box.innerHTML=`<div class="panel"><b>SERVER SAID SESSION INVALID</b><p class="muted">Login worked but server rejected token when creating order (status ${o.status}: ${esc(msg)}). Please sign in again. Your form is saved.</p><a class="btn" href="/login.html?return=${encodeURIComponent('/customize.html?product='+productId)}">SIGN IN AGAIN &rarr;</a></div>`;
         return;
       }
       if(box) box.innerHTML='<div class="panel"><b>PAYMENT FAILED TO START</b><p class="muted">'+esc(msg)+'</p></div>'; return;
@@ -78,7 +145,7 @@ function initCustomize(){
     document.getElementById('checkoutBox').innerHTML=`<div class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><span class="badge">STEP 2 &middot; PAYMENT</span><h3 style="margin:8px 0 4px">REVIEW YOUR ORDER</h3><p>${esc(order.product_name)} &mdash; <b>N${showPrice.toLocaleString()}</b></p><p class="muted small">Order ${esc(order.id)} &middot; Status ${esc(order.status)}</p></div><div style="text-align:right"><div class="price">N${showPrice.toLocaleString()}</div></div></div><button class="btn full" id="payBtn" style="margin-top:14px">PAY WITH PAYSTACK &rarr;</button><p id="payMsg" class="muted small" style="text-align:center;margin-top:8px">SECURE CHECKOUT ON PAYSTACK &middot; CARD, BANK, USSD OR TRANSFER</p></div>`;
     document.getElementById('payBtn').onclick=async()=>{
       const p=await api('/api/payments/initiate',{method:'POST', body:JSON.stringify({order_id:order.id})});
-      document.getElementById('payMsg').textContent = p.data.error ? 'Paystack not yet connected: '+p.data.error+' &mdash; Order saved as pending, nothing charged.' : 'Redirecting to Paystack...';
+      document.getElementById('payMsg').textContent = p.data.error ? 'Paystack not yet connected: '+p.data.error+' — Order saved as pending, nothing charged.' : 'Redirecting to Paystack...';
       if(p.data.ok && p.data.checkout_url) location.href=p.data.checkout_url;
     };
   }
@@ -169,23 +236,7 @@ function boot(){
 }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 
-// HEFGE BOOT LOADER - show once per session, then never again until tab closed
-function initLoader(){
-  var loader=document.getElementById('hefgeLoader'); if(!loader) return;
-  try{ if(sessionStorage.getItem('hefge_loader_seen')){ loader.classList.add('done'); return; } }catch(e){}
-  if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){ loader.classList.add('done'); try{sessionStorage.setItem('hefge_loader_seen','1')}catch(e){} return; }
-  var fill=document.getElementById('loaderFill'), pct=document.getElementById('loaderPct'), msg=document.getElementById('loaderMsg');
-  var p=0; var msgs=['CONNECTING TO LAGOS NODE…','READING DEVICE PROFILE…','CALIBRATING GENERAL • RED DOT…','TUNING SCOPES • SNIPER…','VERIFYING PAYSTACK LINK…','READY • WELCOME TO 2080'];
-  var timer=setInterval(function(){
-    p+=Math.floor(Math.random()*5)+2; if(p>100) p=100;
-    if(fill) fill.style.width=p+'%'; if(pct) pct.textContent=p+'%';
-    if(msg) msg.textContent=msgs[Math.min(msgs.length-1, Math.floor(p/18))];
-    if(p>=100){
-      clearInterval(timer);
-      try{sessionStorage.setItem('hefge_loader_seen','1')}catch(e){}
-      setTimeout(function(){ loader.classList.add('hide'); setTimeout(function(){ loader.classList.add('done'); }, 480); }, 220);
-    }
-  }, 28);
-  setTimeout(function(){ clearInterval(timer); loader.classList.add('hide'); setTimeout(function(){ loader.classList.add('done'); }, 480); }, 3200);
+// Account page: add Download button to paid results (called from account.html inline if present, else no-op)
+function hefgeRenderResultDownload(btn, settings, label){
+  if(!btn) return; btn.onclick=()=>{ if(window.hefgeDownload) window.hefgeDownload(settings, label||'PAID'); else { const txt=JSON.stringify(settings,null,2); const blob=new Blob([txt],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='HEFGE-settings.txt'; a.click(); } };
 }
-try{ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', initLoader); else initLoader(); }catch(e){}

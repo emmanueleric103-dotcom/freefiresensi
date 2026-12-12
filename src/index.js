@@ -221,81 +221,148 @@ async function getAdmin(request, env){
   const admin=await env.DB.prepare('SELECT id, email, role FROM admin_users WHERE id=?').bind(uid).first();
   return admin;
 }
+// ===== HEFGE ENGINE v4.0 =====
+// TRUTH: Higher FPS = stronger grip = faster effective swipe. So raw must go DOWN when FPS goes UP, or Pro overshoots.
+// Better != higher. Pro = faster flick + STEADIER scope. Pro scope is 2-3% LOWER than Standard for less recoil, Free Look higher for awareness.
+// DPI never 600+. Real Free Fire DPI sweet spot is 400-480. Above 500, small shake = big miss.
 function calcEngine(input, tier){
-  tier = tier||'standard';
-  const ramRaw = String(input.ram_gb||input.ram||'4');
-  const ram = parseFloat(ramRaw.replace(/[^0-9.]/g,''))||4;
+  tier = (tier||input.tier||'standard').toLowerCase();
+  if(tier==='basic') tier='standard';
+  const clamp=(v,lo,hi)=>Math.max(lo, Math.min(hi, Math.round(v)));
+  const clamp200=(v)=>clamp(v,0,200);
+  // --- Resolve phone (from saved DB via frontend, or manual fallback) ---
+  const brand = String(input.manufacturer||input.brand||'').trim();
+  const model = String(input.model||'').trim();
+  const screen = parseFloat(input.screen_inch||input.screen||input.screen_size||6.6)||6.6;
   const refresh = parseInt(input.refresh_rate||input.refresh||60)||60;
-  const dpiInput = parseInt(input.dpi||400)||400;
-  const fingers = parseInt(input.fingers||2)||2;
-  const style = (input.play_style||input.style||'balanced').toLowerCase();
-  const weapon = String(input.weapon_category||input.weapon||'').toLowerCase();
-  const drag = input.drag_preference||'balanced';
-  // Device class from research: low-end needs HIGHER sensi (lag + low touch sampling), high-end needs LOWER (smoother, more stable)
-  let deviceClass='mid';
-  if(ram<=4) deviceClass='low';
-  else if(ram<=8) deviceClass='mid';
-  else deviceClass='high';
-  const BASE = {
-    low:  {general:188, red_dot:182, scope_2x:168, scope_4x:158, sniper:108, free_look:172},
-    mid:  {general:174, red_dot:168, scope_2x:158, scope_4x:146, sniper:92,  free_look:152},
-    high: {general:158, red_dot:152, scope_2x:144, scope_4x:134, sniper:78,  free_look:138}
-  };
-  const clamp=(v)=>Math.max(0, Math.min(200, Math.round(v)));
-  let out, dpiRec, fire, hud, explanations=[];
+  const touch = parseInt(input.touch_sampling||input.touch||180)||180;
+  const phoneTier = parseInt(input.phone_tier||input.chipset_tier||input.tier||3)||3;
+  const ram = parseFloat(String(input.ram_gb||input.ram||4).replace(/[^0-9.]/g,''))||4;
+  const fps = clamp(parseInt(input.frame_rate||input.fps||60)||60, 30, 120);
+  const graphics = String(input.graphics||input.graphics_quality||'smooth').toLowerCase();
+  const gripRaw = String(input.grip||'').toLowerCase();
+  const fingers = parseInt(input.fingers|| (gripRaw.includes('5')?5: gripRaw.includes('4')?4: gripRaw.includes('3')?3: 2))||2;
+  const gyroOn = (String(input.gyro||input.gyro_enabled||'').toLowerCase()==='on' || String(input.gyro||'').toLowerCase()==='yes' || input.gyro_enabled===true || gripRaw.includes('gyro'));
+  let grip='thumb2';
+  if(gripRaw.includes('gyro') && gripRaw.includes('claw')) grip='gyroClaw';
+  else if(gripRaw.includes('gyro')) grip='gyroThumb';
+  else if(gripRaw.includes('5')||fingers>=5) grip='claw5';
+  else if(gripRaw.includes('4')||fingers>=4) grip='claw4';
+  else if(gripRaw.includes('3')||fingers===3) grip='claw3';
+  else grip='thumb2';
+  const playStyle = String(input.play_style||input.style||'balanced').toLowerCase();
+  const weapon = String(input.weapon_category||input.weapon||'all').toLowerCase();
+  const drag = String(input.drag_preference||input.drag||'balanced').toLowerCase();
+  const condition = String(input.phone_condition||input.condition||'good').toLowerCase();
+
+  // --- FREE: generic, NO phone / FPS / grip calibration ---
   if(tier==='free'){
-    // FREE PREVIEW: generic, NOT device-calibrated, deliberately weaker so paid is better
-    const g=BASE.mid;
-    out={general:clamp(g.general-28), red_dot:clamp(g.red_dot-28), scope_2x:clamp(g.scope_2x-28), scope_4x:clamp(g.scope_4x-28), sniper:65, free_look:100};
-    dpiRec=400; fire=50;
-    hud='Free preview - generic. Paid profiles are calibrated to your phone.';
-    explanations=['FREE PREVIEW on 0-200 scale - generic mid-phone values minus 28, no device calibration.','Standard (N500) is calibrated to your RAM / refresh rate / DPI. Pro (N1000) adds drag boost + weapon tuning.','Sniper and Free Look are locked low in preview.'];
-    return {general:out.general, red_dot:out.red_dot, scope_2x:out.scope_2x, scope_4x:out.scope_4x, sniper:out.sniper, free_look:out.free_look, fire_button_size:fire, dpi_recommended:dpiRec, hud_recommendation:hud, explanations, device_class:'preview-generic', tier:'free', disclaimer:'Preview only. Paid profiles are higher and device-calibrated.'};
+    const out={general:132, red_dot:126, scope_2x:122, scope_4x:116, sniper:66, free_look:112};
+    return {general:out.general, red_dot:out.red_dot, scope_2x:out.scope_2x, scope_4x:out.scope_4x, sniper:out.sniper, free_look:out.free_look,
+      fire_button_size:52, dpi_recommended:400, gyro_sensitivity: gyroOn?80:0, gyro_enabled: gyroOn,
+      hud_recommendation:'FREE PREVIEW - generic. No phone calibration, no FPS correction. Paid is calibrated to your exact phone + FPS.',
+      explanations:['FREE PREVIEW - generic mid-phone values. No FPS correction, no grip correction.','Standard (N500) adds phone + FPS + grip calibration. Pro (N1000) adds weapon + gyro + stability tuning.','Sniper + Free Look are locked low in preview.'],
+      device_class:'preview-generic', tier:'free', phone_label: (brand&&model?brand+' '+model:'Not selected'),
+      frame_rate: fps, fps_correction_pct: 0, disclaimer:'Preview only. Test in Training Ground.'};
   }
-  // STANDARD + PRO share device-calibrated base
-  const b=BASE[deviceClass];
-  out={...b};
-  // Playstyle
-  const styleAdj = style.includes('fast')||style.includes('rush')||style.includes('aggressive') ? 6 : (style.includes('control')||style.includes('sniper')||style.includes('precise') ? -6 : 0);
-  out.general+=styleAdj; out.red_dot+=styleAdj;
-  // Fingers: 2-finger thumb-only needs more General to drag, 4-finger claw is steadier so slightly lower Red Dot
-  if(fingers<=2){ out.general+=5; } else if(fingers>=4){ out.red_dot-=4; }
-  // DPI: low phone DPI needs higher in-game sensi to drag same distance
-  if(dpiInput<360){ out.general+=6; out.red_dot+=4; } else if(dpiInput>560){ out.general-=5; out.red_dot-=4; }
-  // Refresh: 120Hz is smoother so slightly lower, 60Hz needs boost to compensate lag
-  if(refresh>=120){ out.general-=4; out.red_dot-=3; } else if(refresh<=60){ out.general+=4; out.red_dot+=3; }
-  explanations.push(`Device: ${deviceClass.toUpperCase()} (${ram}GB RAM, ${refresh}Hz) - base General ${b.general} on 0-200 scale. Low-end phones get higher sensi to compensate for lag, high-end get lower for stability.`);
-  explanations.push(`Playstyle ${style} (${styleAdj>=0?'+':''}${styleAdj}), ${fingers}-finger grip, phone DPI ${dpiInput} - adjusted General/Red Dot.`);
+
+  // --- TARGET EFFECTIVE (optimal feel) ---
+  const TARGET = tier==='pro'
+    ? {general:144, red_dot:142, scope_2x:138, scope_4x:132, sniper:84, free_look:142}
+    : {general:140, red_dot:136, scope_2x:132, scope_4x:126, sniper:76, free_look:130};
+  let t={...TARGET};
+  let notes=[];
+  // Play style
+  if(playStyle.includes('rush')||playStyle.includes('fast')||playStyle.includes('aggress')){
+    t.general+=7; t.red_dot+=6; t.scope_2x+=4; t.scope_4x+=2; t.sniper-=8; t.free_look+=6; notes.push('Rusher: +7 General for fast flick, Sniper -8 for stability on close fight.');
+  } else if(playStyle.includes('sniper')||playStyle.includes('precise')){
+    t.general-=6; t.red_dot-=5; t.scope_2x-=2; t.scope_4x-=2; t.sniper-=8; t.free_look+=8; notes.push('Sniper: -6 General for steady aim, Sniper -8 = steadier long shot (lower = more stable), Free Look +8 for awareness.');
+  } else if(playStyle.includes('support')){
+    t.general-=2; t.scope_2x+=2; t.scope_4x+=4; t.sniper+=2; t.free_look+=4; notes.push('Support: balanced, +4 4X for mid-range cover.');
+  } else { notes.push('Balanced: no play-style bias.'); }
+  // Grip
+  if(grip==='thumb2'){ t.general+=5; t.red_dot+=3; notes.push('Thumb 2-finger: +5 General - thumb travels short, needs more help.'); }
+  else if(grip==='claw3'){ t.general+=1; notes.push('Claw 3-finger: almost neutral, one extra finger for control.'); }
+  else if(grip==='claw4'){ t.general-=2; t.red_dot-=3; notes.push('Claw 4-finger: -2 General / -3 Red Dot - more fingers = more control, needs less raw.'); }
+  else if(grip==='claw5'){ t.general-=3; t.red_dot-=4; notes.push('Claw 5-finger: -3 General - full control, lower raw = steadier.'); }
+  else if(grip==='gyroThumb'){ t.general-=4; t.red_dot-=5; notes.push('Gyro + Thumb: -4 General - gyro does part of the aim, so in-game can be lower.'); }
+  else if(grip==='gyroClaw'){ t.general-=6; t.red_dot-=7; notes.push('Gyro + Claw: -6 General - most control, lowest raw needed.'); }
+  // Weapon - Pro full, Standard half (so Pro is clearly better, not just higher)
+  const wMul = tier==='pro'?1:0.5;
+  if(weapon.includes('smg')||weapon.includes('mp40')){
+    t.general+=4*wMul; t.red_dot+=3*wMul; t.sniper-=6*wMul; notes.push((tier==='pro'?'Pro weapon tuning: ':'Standard weapon: ')+'SMG +'+(4*wMul)+' General for close drag.');
+  } else if(weapon.includes('shotgun')||weapon.includes('m1887')){
+    t.general+=6*wMul; t.red_dot+=5*wMul; t.sniper-=8*wMul; t.scope_4x-=4*wMul; notes.push((tier==='pro'?'Pro weapon tuning: ':'Standard weapon: ')+'Shotgun +'+(6*wMul)+' General, Sniper -'+(8*wMul)+' for close flick.');
+  } else if(weapon.includes('sniper')||weapon.includes('awm')||weapon.includes('kar98')){
+    t.general-=4*wMul; t.red_dot-=3*wMul; t.sniper-=6*wMul; t.free_look+=6*wMul; notes.push((tier==='pro'?'Pro weapon tuning: ':'Standard weapon: ')+'Sniper -6 Sniper = steadier long shot, Free Look +6.');
+  } else if(weapon.includes('rifle')||weapon.includes('ar')||weapon.includes('ak')||weapon.includes('m4')){
+    t.general+=2*wMul; t.red_dot+=2*wMul; notes.push((tier==='pro'?'Pro weapon tuning: ':'Standard weapon: ')+'Rifle +2 General balanced.');
+  }
+  // Drag
+  if(drag.includes('fast')){ t.general+=4; t.red_dot+=3; notes.push('Fast drag: +4 General.'); }
+  else if(drag.includes('control')){ t.general-=4; t.red_dot-=3; t.sniper-=2; notes.push('Controlled drag: -4 General for less overshoot.'); }
+
+  // --- FPS CORRECTION - THE FIX ---
+  const fpsFactor = Math.pow(fps/60, 0.22); // 120fps=1.165 (16% stronger grip), 30fps=0.86
+  const fpsPct = Math.round((fpsFactor-1)*100);
+  const screenFactor = Math.pow(screen/6.6, 0.35);
+  const touchFactor = Math.pow(touch/180, 0.12);
+  let conditionAdj=0;
+  if(condition.includes('lag')||condition.includes('overheat')){ conditionAdj=6; notes.push('Phone lagging / overheating: +6 - real FPS drops when hot, so we compensate, but scope stays low for stability.'); }
+  else if(condition.includes('used')||condition.includes('1 year')){ conditionAdj=2; notes.push('Used phone (1yr+): +2 - battery + touch slightly weaker.'); }
+  else if(condition.includes('brand')||condition.includes('new')){ notes.push('Brand new phone: no age penalty.'); }
+  const tierAdj = phoneTier<=1?4 : phoneTier===2?2 : phoneTier===3?0 : phoneTier===4?-2 : -3;
+  if(phoneTier<=2) notes.push('Low / budget chipset: +'+tierAdj+' - chip lags, touch drops, needs small boost.');
+  if(phoneTier>=4) notes.push('Flagship chipset: '+tierAdj+' - very smooth, needs less raw.');
+  if(graphics.includes('ultra')) notes.push('Ultra graphics: heavier, small lag - we keep scope low for stability.');
+  if(graphics.includes('smooth')) notes.push('Smooth graphics: lightest, best FPS - calibration is most accurate.');
+
+  // Raw = target * screen / fps / touch + condition + tier
+  let out={};
+  for(const k of ['general','red_dot','scope_2x','scope_4x','sniper','free_look']){
+    let v = t[k] * screenFactor / fpsFactor / touchFactor + conditionAdj + tierAdj;
+    out[k]=v;
+  }
+  // Pro stability: scope 2% lower for less recoil, sniper 3% lower - Pro feels STEADIER even though flick is faster
   if(tier==='pro'){
-    // PRO: drag boost + weapon tuning - this is why Pro feels faster than Standard
-    out.general+=10; out.red_dot+=8; out.free_look+=8;
-    let wNote='Pro drag boost: +10 General / +8 Red Dot for faster upward drag headshots.';
-    if(weapon.includes('smg')||weapon.includes('shotgun')||weapon.includes('mp40')||weapon.includes('m1887')||weapon.includes('close')||weapon.includes('rush')){
-      out.general+=8; out.red_dot+=6; out.sniper-=5; wNote+=' Close-range weapon (SMG/Shotgun) - extra +8 General for close drag.';
-    } else if(weapon.includes('sniper')||weapon.includes('awm')||weapon.includes('kar98')){
-      out.sniper-=8; out.free_look+=6; out.general-=4; wNote+=' Sniper weapon - Sniper -8 for stable long shots, Free Look +6 for awareness.';
-    } else if(weapon.includes('ar')||weapon.includes('rifle')||weapon.includes('ak')||weapon.includes('m4')){
-      out.general+=4; wNote+=' AR/Rifle - balanced +4 General.';
-    } else {
-      out.general+=4; wNote+=' Balanced weapon - +4 General.';
-    }
-    explanations.push(wNote);
-    dpiRec = deviceClass==='low'?520 : deviceClass==='mid'?580 : 640;
-    fire = fingers<=2?44 : fingers===3?46 : 48;
-    hud=`PRO HUD: ${fingers}-finger claw, fire button ${fire}% low bottom-right (pro range 42-48%), drag ${drag}. DPI ${dpiRec} - higher DPI = faster drag, so in-game sensi is tuned to match.`;
-    explanations.push(`Pro DPI ${dpiRec} + fire button ${fire}% - smaller fire button = shorter drag distance = faster headshot flick.`);
-    explanations.push('Pro also gets tuned Sniper + Free Look. Standard does not get weapon tuning or drag boost.');
-  } else {
-    // STANDARD
-    dpiRec = deviceClass==='low'?480 : deviceClass==='mid'?560 : 600;
-    fire = fingers<=2?46 : fingers===3?50 : 52;
-    hud=`STANDARD HUD: ${fingers}-finger, fire button ${fire}%, drag ${drag}. DPI ${dpiRec} calibrated to ${deviceClass} device.`;
-    explanations.push(`Standard DPI ${dpiRec} + fire button ${fire}% - calibrated to your phone, no weapon tuning.`);
-    explanations.push('Upgrade to Pro for +10 General drag boost + weapon-specific tuning + smaller fire button.');
+    out.scope_2x*=0.98; out.scope_4x*=0.98; out.sniper*=0.97;
+    notes.push('Pro stability: Scope 2X/4X -2%, Sniper -3% - less recoil, less shake. This is why Pro feels better, not because numbers are higher.');
   }
-  for(const k of Object.keys(out)) out[k]=clamp(out[k]);
-  return {general:out.general, red_dot:out.red_dot, scope_2x:out.scope_2x, scope_4x:out.scope_4x, sniper:out.sniper, free_look:out.free_look, fire_button_size:fire, dpi_recommended:dpiRec, hud_recommendation:hud, explanations, device_class:deviceClass, tier, disclaimer:'Sensitivity improves control. It does not guarantee headshots. Test in Training Ground, adjust +-5 if it overshoots.'};
+  // Caps - never let Pro fly past head like old engine (188)
+  const CAPS = tier==='pro'
+    ? {general:165, red_dot:162, scope_2x:158, scope_4x:152, sniper:110, free_look:155}
+    : {general:160, red_dot:158, scope_2x:154, scope_4x:148, sniper:105, free_look:148};
+  const FLOORS = {general:85, red_dot:80, scope_2x:78, scope_4x:72, sniper:45, free_look:85};
+  for(const k of Object.keys(out)) out[k]=clamp(out[k], FLOORS[k], CAPS[k]);
+  // DPI - 400-480 sweet spot, NEVER 600+. Higher FPS = slightly lower DPI to stop shake.
+  let dpiBase = tier==='pro'?442:424;
+  let dpi = dpiBase + (screen-6.6)*18 + (phoneTier-3)*4 - (fps-60)*0.15 - (gyroOn?5:0) + (conditionAdj>4?4:0);
+  dpi = clamp(dpi, 400, 480);
+  // Fire button
+  let fire = grip==='thumb2'?54 : grip==='claw3'?50 : grip==='claw4'?47 : grip==='claw5'?46 : grip.startsWith('gyro')?48 : 50;
+  if(tier==='pro') fire-=2; // Pro smaller = shorter drag = faster flick, but only -2 so it stays tappable
+  // Gyro sensitivity
+  const gyroSens = gyroOn ? (tier==='pro'?108:96) : 0;
+  // HUD
+  const hud = tier==='pro'
+    ? `PRO HUD: ${grip} grip, fire button ${fire}% low bottom-right, drag ${drag}. DPI ${dpi} - tuned to ${fps} FPS + ${screen}" + ${refresh}Hz.`
+    : `STANDARD HUD: ${grip} grip, fire button ${fire}%, drag ${drag}. DPI ${dpi} calibrated to ${screen}" + ${refresh}Hz + ${fps} FPS.`;
+  const explanations=[
+    `Phone: ${brand&&model?brand+' '+model:'Manual'} - ${screen}" , ${refresh}Hz refresh, ${touch}Hz touch, ${ram}GB RAM, chipset tier ${phoneTier}/5.`,
+    `Frame Rate: ${fps} FPS - grip is ${fpsPct>=0?'+':''}${fpsPct}% stronger than 60 FPS, so we ${fpsPct>0?'REDUCED':'INCREASED'} raw sensitivity by ${Math.abs(fpsPct)}% to keep the SAME feel. Old engine did the opposite - that is why Pro felt too high.`,
+    `Correction: Raw = Target x Screen(${screenFactor.toFixed(3)}) / FPS(${fpsFactor.toFixed(3)}) / Touch(${touchFactor.toFixed(3)}) + Condition(${conditionAdj}) + Chipset(${tierAdj}). Capped at General ${CAPS.general} so it never flies past head.`,
+    ...notes,
+    tier==='pro' ? 'Pro > Standard: Pro gets full weapon tuning + gyro tuning + stability (-2% scope) + Free Look. Standard gets half weapon tuning, no gyro tuning.' : 'Standard > Free: Standard is calibrated to your phone + FPS + grip. Free is generic with no calibration.',
+    'Test in Training Ground: drag up slowly. If it goes past head, -5 General. If it stops below head, +5 General. Do not change DPI and in-game at same time.'
+  ];
+  return {general:clamp200(out.general), red_dot:clamp200(out.red_dot), scope_2x:clamp200(out.scope_2x), scope_4x:clamp200(out.scope_4x), sniper:clamp200(out.sniper), free_look:clamp200(out.free_look),
+    fire_button_size:fire, dpi_recommended:dpi, gyro_sensitivity:gyroSens, gyro_enabled:gyroOn,
+    hud_recommendation:hud, explanations, device_class: phoneTier<=2?'low':phoneTier===3?'mid':'high', tier,
+    phone_label:(brand&&model?brand+' '+model:'Manual'), frame_rate:fps, fps_correction_pct: fpsPct,
+    phone_info:{brand, model, screen, refresh, touch, tier:phoneTier, ram, fps, graphics, grip, gyro:gyroOn, condition},
+    disclaimer:'Sensitivity improves control. It does not guarantee headshots. Test in Training Ground, adjust +-5 if it overshoots.'};
 }
+
 async function handleApi(request, env, url){
   const path=url.pathname; const method=request.method;
   let body={}; if(method==='POST'){ try{ body=await request.json(); }catch{ body={}; } }
@@ -311,7 +378,7 @@ async function handleApi(request, env, url){
   }
   // --- ENGINE (no auth) ---
   if(path==='/api/engine/calculate' && method==='POST'){
-    const result=calcEngine(body, 'free');
+    const result=calcEngine(body, body.tier||'free');
     return json({ok:true, result});
   }
   // --- AUTH REGISTER ---
@@ -366,16 +433,16 @@ async function handleApi(request, env, url){
     let res=null;
     try{ res=await env.DB.prepare('SELECT * FROM generated_results WHERE order_id=?').bind(order.id).first(); }catch(e){}
     if(!res){ try{ res=await env.DB.prepare('SELECT * FROM results WHERE order_id=?').bind(order.id).first(); }catch(e){} }
-    const needsRegen = res && (res.engine_version!=='v3.0' || (res.settings_json && JSON.parse(res.settings_json).general<130));
+    const needsRegen = res && (res.engine_version!=='v4.0' || (res.settings_json && JSON.parse(res.settings_json).general>165));
     if(!res || needsRegen){
       if(needsRegen){ try{ await env.DB.prepare('DELETE FROM generated_results WHERE order_id=?').bind(order.id).run(); }catch(e){} try{ await env.DB.prepare('DELETE FROM results WHERE order_id=?').bind(order.id).run(); }catch(e){} }
       const input=order.device_input_json?JSON.parse(order.device_input_json):{};
       const settings=calcEngine(input, order.product_id==='prod_pro'?'pro':'standard');
       const rid=genId('res');
-      try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v3.0', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v3.0', new Date().toISOString()).run(); }catch(e2){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v3.0', new Date().toISOString()).run(); }catch(e3){} } }
+      try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v4.0', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v4.0', new Date().toISOString()).run(); }catch(e2){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v4.0', new Date().toISOString()).run(); }catch(e3){} } }
       try{ res=await env.DB.prepare('SELECT * FROM generated_results WHERE order_id=?').bind(order.id).first(); }catch(e){}
       if(!res){ try{ res=await env.DB.prepare('SELECT * FROM results WHERE order_id=?').bind(order.id).first(); }catch(e){} }
-      if(!res) res={id:rid, order_id:order.id, user_id:order.user_id, profile_name:order.product_name_snapshot+' Profile', settings_json:JSON.stringify(settings), engine_version:'v3.0', created_at:new Date().toISOString()};
+      if(!res) res={id:rid, order_id:order.id, user_id:order.user_id, profile_name:order.product_name_snapshot+' Profile', settings_json:JSON.stringify(settings), engine_version:'v4.0', created_at:new Date().toISOString()};
     }
     const parsed={...res, settings_json: typeof res.settings_json==='string'?JSON.parse(res.settings_json):res.settings_json};
     return json({ok:true, result: parsed});
@@ -421,7 +488,7 @@ async function handleApi(request, env, url){
           const input=order.device_input_json?JSON.parse(order.device_input_json):{};
           const settings=calcEngine(input, order.product_id==='prod_pro'?'pro':'standard');
           const rid=genId('res');
-          try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v3.0', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v3.0', new Date().toISOString()).run(); }catch(e2){} }
+          try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v4.0', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v4.0', new Date().toISOString()).run(); }catch(e2){} }
         }
       }
     }
@@ -446,7 +513,7 @@ async function handleApi(request, env, url){
             const input=order.device_input_json?JSON.parse(order.device_input_json):{};
             const settings=calcEngine(input, order.product_id==='prod_pro'?'pro':'standard');
             const rid=genId('res');
-            try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v3.0', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v3.0', new Date().toISOString()).run(); }catch(e2){} }
+            try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v4.0', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v4.0', new Date().toISOString()).run(); }catch(e2){} }
           }
         }
       }
