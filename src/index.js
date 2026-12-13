@@ -232,14 +232,29 @@ function calcEngine(input, tier){
   const clamp200=(v)=>clamp(v,0,200);
   const brand = String(input.manufacturer||input.brand||'').trim();
   const model = String(input.model||'').trim();
-  const screen = parseFloat(input.screen_inch||input.screen||input.screen_size||6.6)||6.6;
-  const refresh = parseInt(input.refresh_rate||input.refresh||60)||60;
-  const touch = parseInt(input.touch_sampling||input.touch||180)||180;
-  const weight = parseFloat(input.weight||190)||190;
-  const phoneTier = parseInt(input.phone_tier||input.chipset_tier||3)||3;
-  const ram = parseFloat(String(input.ram_gb||input.ram||4).replace(/[^0-9.]/g,''))||4;
-  const fps = clamp(parseInt(input.frame_rate||input.fps||60)||60, 30, 120);
-  const graphics = String(input.graphics||'smooth').toLowerCase();
+  const screenRaw = parseFloat(input.screen_inch||input.screen||input.screen_size||0)||0;
+  // --- V6 TrueFeel: phone_speed + screen_size are the only phone inputs that matter ---
+  // phone_speed: laggy / normal / smooth. Backward compat: fps / condition / tier
+  let speedRaw = String(input.phone_speed||input.phoneSpeed||'').toLowerCase();
+  if(!speedRaw){
+    const fpsN = parseInt(input.frame_rate||input.fps||60)||60;
+    const cond = String(input.phone_condition||input.condition||'').toLowerCase();
+    const pt = parseInt(input.phone_tier||input.chipset_tier||3)||3;
+    if(cond.includes('lag')||cond.includes('overheat')||fpsN<=30||pt<=1) speedRaw='laggy';
+    else if(fpsN>=120||pt>=5) speedRaw='smooth';
+    else speedRaw='normal';
+  }
+  if(speedRaw.includes('lag')||speedRaw.includes('slow')||speedRaw.includes('low')) speedRaw='laggy';
+  else if(speedRaw.includes('smooth')||speedRaw.includes('fast')||speedRaw.includes('high')) speedRaw='smooth';
+  else speedRaw='normal';
+  // screen size label: small / normal / large. If user picked a phone, use its screen. If user picked a size, use that.
+  let screenLabel = String(input.screen_size_label||input.screenSize||'').toLowerCase();
+  let screen = screenRaw||6.6;
+  if(input.screen_size_label==='small'||input.screenSize==='small') screen=6.2;
+  else if(input.screen_size_label==='large'||input.screenSize==='large') screen=6.9;
+  else if(input.screen_size_label==='normal'||input.screenSize==='normal') screen=6.6;
+  // If explicit screen number came from phone DB, keep it, but label from number:
+  if(screen<=6.3) screenLabel='small'; else if(screen>=6.8) screenLabel='large'; else screenLabel='normal';
   const gripRaw = String(input.grip||'').toLowerCase();
   const fingers = parseInt(input.fingers|| (gripRaw.includes('5')?5: gripRaw.includes('4')?4: gripRaw.includes('3')?3: 2))||2;
   const gyroOn = (String(input.gyro||'').toLowerCase()==='on' || input.gyro_enabled===true || gripRaw.includes('gyro'));
@@ -251,79 +266,78 @@ function calcEngine(input, tier){
   else if(gripRaw.includes('3')||fingers===3) grip='claw3';
   else grip='thumb2';
   const playStyle = String(input.play_style||input.style||'balanced').toLowerCase();
-  const weapon = String(input.weapon_category||input.weapon||'all').toLowerCase();
-  const drag = String(input.drag_preference||input.drag||'balanced').toLowerCase();
-  const condition = String(input.phone_condition||input.condition||'good').toLowerCase();
 
-  // --- V5 DEVICE SCORE: this is why phones now differ ---
-  // Research: processor tier + RAM = biggest factor. Low-end needs up to +22 higher.
-  // Touch sampling next: 120Hz feels slow (+8), 360Hz feels fast (-9). Screen: bigger = longer swipe.
-  const chipsetAdj = phoneTier<=1?12 : phoneTier===2?7 : phoneTier===3?0 : phoneTier===4?-5 : -9;
-  const ramAdj = ram<=2?6 : ram<=4?3 : ram<=6?1 : ram<=8?0 : -2;
-  const touchAdj = touch<=120?8 : touch<=180?0 : touch<=240?-5 : touch<=360?-9 : -12;
-  const screenAdj = (screen-6.6)*10;
-  const refreshAdj = (refresh-60)*-0.03;
-  const weightAdj = (weight-190)*0.05;
-  const fpsAdj = -(fps-60)*0.22;
-  const deviceAdj = chipsetAdj + ramAdj + touchAdj + screenAdj + refreshAdj + weightAdj + fpsAdj;
-  const deviceClass = phoneTier<=2?'low':phoneTier===3?'mid':'high';
-  const deviceLabel = deviceClass==='low'?'Budget / Low-end':deviceClass==='mid'?'Mid-range':'Flagship / High-end';
+  // ANCHOR: what actually works for most players (community consensus 2026: General 180-185, Red Dot 170-180, 2x 155-165, 4x 140-150, Sniper 85-95)
+  const ANCHOR = {general:182, red_dot:176, scope_2x:162, scope_4x:144, sniper:88, free_look:135};
+  const SPEED = {
+    laggy:  {general:8, red_dot:7, scope_2x:5, scope_4x:4, sniper:2, free_look:4},
+    normal: {general:0, red_dot:0, scope_2x:0, scope_4x:0, sniper:0, free_look:0},
+    smooth: {general:-6, red_dot:-5, scope_2x:-4, scope_4x:-3, sniper:-2, free_look:-3}
+  };
+  const SCREEN = {
+    small: {general:4, red_dot:4, scope_2x:3, scope_4x:3, sniper:2, free_look:3},
+    normal:{general:0, red_dot:0, scope_2x:0, scope_4x:0, sniper:0, free_look:0},
+    large: {general:-4, red_dot:-4, scope_2x:-3, scope_4x:-3, sniper:-2, free_look:-3}
+  };
+  const GRIP = {
+    thumb2:   {general:6, red_dot:4, scope_2x:3, scope_4x:2, sniper:0, free_look:2},
+    claw3:    {general:2, red_dot:1, scope_2x:1, scope_4x:0, sniper:0, free_look:1},
+    claw4:    {general:0, red_dot:0, scope_2x:0, scope_4x:0, sniper:0, free_look:0},
+    claw5:    {general:-2, red_dot:-2, scope_2x:-1, scope_4x:-1, sniper:0, free_look:0},
+    gyroThumb:{general:-6, red_dot:-5, scope_2x:-4, scope_4x:-3, sniper:-4, free_look:-2},
+    gyroClaw: {general:-8, red_dot:-7, scope_2x:-5, scope_4x:-4, sniper:-5, free_look:-2}
+  };
+  const STYLE = {
+    rusher:  {general:6, red_dot:4, scope_2x:2, scope_4x:0, sniper:-6, free_look:4},
+    balanced:{general:0, red_dot:0, scope_2x:0, scope_4x:0, sniper:0, free_look:0},
+    sniper:  {general:-5, red_dot:-4, scope_2x:-2, scope_4x:-2, sniper:-6, free_look:8},
+    support: {general:-2, red_dot:-1, scope_2x:2, scope_4x:4, sniper:2, free_look:4}
+  };
+  const pickStyle = playStyle.includes('rush')?'rusher': playStyle.includes('sniper')?'sniper': playStyle.includes('support')?'support':'balanced';
+  const sA = SPEED[speedRaw], scA = SCREEN[screenLabel], gA = GRIP[grip], stA = STYLE[pickStyle];
+  const total = (k)=> sA[k]+scA[k]+gA[k]+stA[k];
+  const CAPS = {general:196, red_dot:190, scope_2x:180, scope_4x:168, sniper:112, free_look:155};
+  const FLOORS = {general:160, red_dot:155, scope_2x:145, scope_4x:130, sniper:65, free_look:115};
 
-  // Grip + style adjustments (small, on top of device)
-  let gripAdj=0;
-  if(grip==='thumb2') gripAdj=5; else if(grip==='claw3') gripAdj=1; else if(grip==='claw4') gripAdj=-2; else if(grip==='claw5') gripAdj=-3; else if(grip==='gyroThumb') gripAdj=-4; else if(grip==='gyroClaw') gripAdj=-6;
-  let styleAdj=0, sniperStyleAdj=0;
-  if(playStyle.includes('rush')){ styleAdj=7; sniperStyleAdj=-8; }
-  else if(playStyle.includes('sniper')){ styleAdj=-6; sniperStyleAdj=-8; }
-  else if(playStyle.includes('support')){ styleAdj=-2; }
-
-  // FREE: now ALSO per-phone (60% of device effect) - so different phones show different Free, but still generic
   if(tier==='free'){
-    const f = (base, mul)=>clamp(base + deviceAdj*0.6*mul + gripAdj*0.5, 70, 195);
-    const out={general:f(132,1), red_dot:f(126,0.9), scope_2x:f(122,0.8), scope_4x:f(116,0.7), sniper:f(66,0.5), free_look:f(112,0.8)};
+    let out={};
+    for(const k of Object.keys(ANCHOR)) out[k]=clamp(ANCHOR[k] + total(k)*0.5 - 10, FLOORS[k]-8, CAPS[k]));
     return {general:out.general, red_dot:out.red_dot, scope_2x:out.scope_2x, scope_4x:out.scope_4x, sniper:out.sniper, free_look:out.free_look,
-      fire_button_size:52, dpi_recommended:clamp(410 + deviceAdj*0.8, 390, 500), gyro_sensitivity: gyroOn?80:0, gyro_enabled: gyroOn,
-      hud_recommendation:'FREE PREVIEW - '+deviceLabel+'.',
-      explanations:['FREE PREVIEW - '+deviceLabel+' ('+ (brand&&model?brand+' '+model:'Phone') +'). Device score '+ (deviceAdj>=0?'+':'') + Math.round(deviceAdj) + '.','Paid is fully calibrated - Standard + Pro use full device score.'],
-      device_class:deviceClass, tier:'free', phone_label:(brand&&model?brand+' '+model:'Not selected'),
-      frame_rate:fps, fps_correction_pct:0, deviceAdj:Math.round(deviceAdj), deviceLabel, disclaimer:'Preview only.'};
+      fire_button_size:50, dpi_recommended:430, gyro_sensitivity: gyroOn?80:0, gyro_enabled: gyroOn,
+      hud_recommendation:'FREE PREVIEW - Anchor 182 minus 10. Paid is fully tuned.',
+      explanations:['FREE PREVIEW - Anchor 182 -10 = slower than paid, but still in the good range.','Paid adds your full speed + screen + grip + style.'],
+      device_class:'preview', tier:'free', phone_label:(brand&&model?brand+' '+model:'Not selected'),
+      frame_rate: speedRaw==='laggy'?30: speedRaw==='smooth'?120:60, fps_correction_pct:0, deviceAdj:Math.round(total('general')), deviceLabel: speedRaw+' / '+screenLabel,
+      disclaimer:'Preview only. Test in Training Ground.'};
   }
-
-  // PAID: TARGET + full deviceAdj per setting (different weight per scope)
-  const TARGET = tier==='pro' ? {general:144, red_dot:142, scope_2x:138, scope_4x:132, sniper:84, free_look:142} : {general:140, red_dot:136, scope_2x:132, scope_4x:126, sniper:76, free_look:130};
-  const W = {general:1, red_dot:0.9, scope_2x:0.8, scope_4x:0.7, sniper:0.5, free_look:0.8};
   let out={};
-  for(const k of ['general','red_dot','scope_2x','scope_4x','sniper','free_look']){
-    let v = TARGET[k] + deviceAdj*W[k] + gripAdj*W[k];
-    if(k==='general') v+=styleAdj; if(k==='sniper') v+=sniperStyleAdj; if(k==='free_look' && playStyle.includes('sniper')) v+=8;
-    if(k==='general' && (weapon.includes('shotgun'))) v+= (tier==='pro'?6:3);
-    if(k==='general' && (weapon.includes('smg'))) v+= (tier==='pro'?4:2);
-    if(k==='sniper' && tier==='pro') v*=0.97;
-    if((k==='scope_2x'||k==='scope_4x') && tier==='pro') v*=0.98;
-    out[k]=v;
+  for(const k of Object.keys(ANCHOR)){
+    let v = ANCHOR[k] + total(k);
+    if(tier==='pro'){
+      if(k==='general') v+=2; if(k==='red_dot') v+=2; if(k==='scope_2x') v-=3; if(k==='scope_4x') v-=3; if(k==='sniper') v-=3; if(k==='free_look') v+=5;
+    }
+    out[k]=clamp(v, FLOORS[k], CAPS[k]);
   }
-  // Caps BY device class - so low-end is NOT squashed to same as flagship
-  const CAPS = deviceClass==='low' ? {general:195, red_dot:190, scope_2x:185, scope_4x:180, sniper:120, free_look:185}
-    : deviceClass==='mid' ? {general:180, red_dot:178, scope_2x:174, scope_4x:168, sniper:112, free_look:170}
-    : {general:170, red_dot:168, scope_2x:164, scope_4x:158, sniper:105, free_look:162};
-  const FLOORS = {general:85, red_dot:80, scope_2x:78, scope_4x:72, sniper:45, free_look:85};
-  for(const k of Object.keys(out)) out[k]=clamp(out[k], FLOORS[k], CAPS[k]);
-  let dpi = clamp(430 + deviceAdj*0.9 - (gyroOn?5:0), 390, 500);
+  // DPI: stock ~390 +50 Standard / +70 Pro + speed/screen. Safe: 410-500, never 600.
+  let dpiAdj = (speedRaw==='laggy'?10: speedRaw==='smooth'?-10:0) + (screenLabel==='large'?10: screenLabel==='small'?-10:0);
+  let dpi = clamp(390 + (tier==='pro'?70:50) + dpiAdj, 410, 500);
   let fire = grip==='thumb2'?54 : grip==='claw3'?50 : grip==='claw4'?47 : grip==='claw5'?46 : grip.startsWith('gyro')?48 : 50;
-  if(tier==='pro') fire-=2;
+  if(screenLabel==='large') fire-=2; if(screenLabel==='small') fire+=2; if(tier==='pro') fire-=2; fire=clamp(fire,44,56);
   const gyroSens = gyroOn ? (tier==='pro'?108:96) : 0;
+  const generalMath = 'General '+out.general+' = Anchor 182 '+(total('general')>=0?'+':'')+total('general')+' (Speed '+(sA.general>=0?'+':'')+sA.general+' + Screen '+(scA.general>=0?'+':'')+scA.general+' + Grip '+(gA.general>=0?'+':'')+gA.general+' + Style '+(stA.general>=0?'+':'')+stA.general+')'+(tier==='pro'?' + Pro +2':'');
   const explanations=[
-    (brand&&model?brand+' '+model:'Phone')+' - '+deviceLabel+' | '+screen+'" | '+refresh+'Hz | '+touch+'Hz touch | '+ram+'GB | Tier '+phoneTier+'/5.',
-    'Device score '+ (deviceAdj>=0?'+':'') + Math.round(deviceAdj) +' = Chipset '+(chipsetAdj>=0?'+':'')+chipsetAdj+' + RAM '+(ramAdj>=0?'+':'')+ramAdj+' + Touch '+(touchAdj>=0?'+':'')+touchAdj+' + Screen '+(screenAdj>=0?'+':'')+Math.round(screenAdj)+' + FPS '+(fpsAdj>=0?'+':'')+Math.round(fpsAdj)+'.',
-    'Why different from other phones: a budget phone with slow touch needs higher numbers to drag same distance. A flagship with fast touch needs lower numbers or it overshoots.',
-    'Test in Training Ground: drag up slowly. If past head, -5 General. If below head, +5 General.'
+    (brand&&model?brand+' '+model:'Phone not selected - using Speed + Screen')+' | Speed: '+speedRaw+' | Screen: '+screenLabel+' ('+screen+'") | Grip: '+grip+' | Style: '+pickStyle+'.',
+    generalMath,
+    'Why this works: we start from what works for most players (182), then make only small human corrections. Phone specs alone cannot decide sensitivity - two same phones feel different in different hands.',
+    tier==='pro' ? 'Pro > Standard: Pro flick +2, but scope -3 / sniper -3 = steadier. Faster on flick, calmer on scope.' : 'Standard = full Anchor + your corrections. Free = Anchor -10, half corrections.',
+    'Test in Training Ground: drag up slowly. If past head, -5 General. If below head, +5 General. Do not change DPI and in-game at same time.'
   ];
   return {general:clamp200(out.general), red_dot:clamp200(out.red_dot), scope_2x:clamp200(out.scope_2x), scope_4x:clamp200(out.scope_4x), sniper:clamp200(out.sniper), free_look:clamp200(out.free_look),
     fire_button_size:fire, dpi_recommended:dpi, gyro_sensitivity:gyroSens, gyro_enabled:gyroOn,
     hud_recommendation:(tier==='pro'?'PRO':'STANDARD')+' HUD: '+grip+' grip, fire '+fire+'%, DPI '+dpi+'.',
-    explanations, device_class:deviceClass, tier, phone_label:(brand&&model?brand+' '+model:'Manual'),
-    frame_rate:fps, fps_correction_pct:Math.round(fpsAdj), deviceAdj:Math.round(deviceAdj), deviceLabel,
-    phone_info:{brand, model, screen, refresh, touch, tier:phoneTier, ram, fps, graphics, grip, gyro:gyroOn, condition},
+    explanations, device_class: speedRaw, tier, phone_label:(brand&&model?brand+' '+model:'No model - Speed + Screen'),
+    frame_rate: speedRaw==='laggy'?30: speedRaw==='smooth'?120:60, fps_correction_pct:0, deviceAdj:Math.round(total('general')), deviceLabel: speedRaw+' / '+screenLabel,
+    phone_info:{brand, model, screen, refresh:0, touch:0, tier:0, ram:0, fps:0, graphics:'smooth', grip, gyro:gyroOn, condition:speedRaw},
     disclaimer:'Sensitivity improves control. It does not guarantee headshots. Test in Training Ground, adjust +-5 if it overshoots.'};
 }
 
