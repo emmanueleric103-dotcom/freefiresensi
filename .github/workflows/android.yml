@@ -1,4 +1,4 @@
-name: Build HEFGE Android APK + AAB - FIXED v2
+name: Build HEFGE Android APK + AAB - FIXED v3
 
 on:
   push:
@@ -23,22 +23,24 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      # DO NOT use android-actions/setup-android - it asks y/N and fails.
-      # GitHub runner already has Android SDK at $ANDROID_HOME
       - name: Accept Android licenses (no prompt)
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-          ls $ANDROID_HOME/cmdline-tools/ || true
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
           echo "licenses done"
 
-      - name: Install deps
-        run: npm install
+      - name: Install deps + TypeScript
+        run: |
+          npm install
+          npm install -D typescript@5.6.3
+          npx tsc --version || true
 
       - name: Remove broken android folder and rebuild fresh
         run: |
           rm -rf android
+          # If JS config exists, drop TS config so Cap does not need TS
+          if [ -f capacitor.config.js ]; then rm -f capacitor.config.ts; fi
+          ls -l capacitor.config.* || true
           npx cap add android
           ls android/app/src/main/java/com/hefge/sensitivitylab/ || true
 

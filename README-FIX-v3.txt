@@ -1,0 +1,1 @@
+FIX v3: Adds TypeScript (capacitor.config.ts needs it) + adds capacitor.config.js so build works even without TS. Workflow now installs typescript and removes .ts if .js exists before cap add.
