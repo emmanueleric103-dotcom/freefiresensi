@@ -1,0 +1,1 @@
+API FIX v6: app.js sends /api/* to https://freefiresensitivity.hefge.cloud when in APK (localhost), worker /api/products + /api/orders fallback to hardcoded Standard 50000 / Pro 100000 if D1 empty, engine wrapped in try/catch. Includes NAV v4 + BOOT v5. After push: Cloudflare redeploys worker (src/index.js) + site, GitHub Actions rebuilds APK.

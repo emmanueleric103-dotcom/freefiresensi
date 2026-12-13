@@ -1,0 +1,1 @@
+BOOT FIX v5: Loader shows once per app open (sessionStorage). Head script hides it instantly on 2nd+ pages, app.js sets flag after 3.3s or on first tap. Includes NAV FIX v4 too. After push: website - new incognito tab, APK - uninstall old then install new.

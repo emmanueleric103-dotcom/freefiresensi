@@ -346,14 +346,25 @@ async function handleApi(request, env, url){
   }
   // --- PRODUCTS ---
   if(path==='/api/products' && method==='GET'){
-    const {results}=await env.DB.prepare('SELECT id, slug, name, description, price_kobo, features_json FROM products').all();
-    return json({ok:true, products: results.map(p=>({...p, features: p.features_json?JSON.parse(p.features_json):[]}))});
+    try{
+      const {results}=await env.DB.prepare('SELECT id, slug, name, description, price_kobo, features_json FROM products').all();
+      if(results && results.length) return json({ok:true, products: results.map(p=>({...p, features: p.features_json?JSON.parse(p.features_json):[]}))});
+    }catch(e){}
+    // Fallback: D1 empty or table missing - never show "No packages yet" to buyers
+    return json({ok:true, products:[
+      {id:'prod_basic', slug:'basic', name:'STANDARD', description:'Basic sensitivity profile.', price_kobo:50000, features:[]},
+      {id:'prod_pro', slug:'pro', name:'PRO', description:'Full profile + DPI and HUD guide.', price_kobo:100000, features:[]}
+    ], fallback:true});
   }
   // --- ENGINE (no auth) ---
   if(path==='/api/engine/calculate' && method==='POST'){
     if((body.tier||'free')!=='free') return json({ok:false, error:'Standard / Pro are locked. Pay to unlock - preview shows FREE only.'}, 403);
-    const result=calcEngine(body, 'free');
-    return json({ok:true, result});
+    try{
+      const result=calcEngine(body||{}, 'free');
+      return json({ok:true, result});
+    }catch(e){
+      return json({ok:false, error:'Engine could not calculate with those inputs. Try changing phone/speed and tap again. ('+ (e.message||'unknown') +')'}, 400);
+    }
   }
   // --- AUTH REGISTER ---
   if(path==='/api/auth/register' && method==='POST'){
@@ -426,8 +437,13 @@ async function handleApi(request, env, url){
     const {user, reason}=await getCustomer(request, env, body.token);
     if(!user) return json({ok:false, error:'Sign in to checkout', debug_reason: reason}, 401);
     const product_id=body.product_id||'prod_basic';
-    const product=await env.DB.prepare('SELECT * FROM products WHERE id=?').bind(product_id).first();
-    if(!product) return json({ok:false, error:'Package not found'}, 400);
+    let product=null;
+    try{ product=await env.DB.prepare('SELECT * FROM products WHERE id=?').bind(product_id).first(); }catch(e){}
+    if(!product){
+      // Fallback if D1 products table is empty - use hardcoded Standard/Pro so checkout still works
+      const fb = product_id==='prod_pro' ? {id:'prod_pro', name:'PRO', price_kobo:100000} : {id:'prod_basic', name:'STANDARD', price_kobo:50000};
+      product = fb;
+    }
     const orderId=genId('ord');
     await env.DB.prepare('INSERT INTO orders (id, user_id, customer_email, product_id, product_name_snapshot, price_kobo, status, device_input_json, created_at) VALUES (?,?,?,?,?,?,?,?,?)').bind(orderId, user.id, user.email, product.id, product.name, product.price_kobo, 'pending', JSON.stringify(body.device_input||{}), new Date().toISOString()).run();
     return json({ok:true, order:{id:orderId, product_name:product.name, product_id:product.id, price_kobo:product.price_kobo, price_naira: product.price_kobo/100, status:'pending'}});

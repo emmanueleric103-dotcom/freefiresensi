@@ -1,4 +1,31 @@
 
+// API FIX v6: In the APK, origin is https://localhost - /api/* would hit localhost and fail.
+// In the app, send API calls to the real Cloudflare Worker. On the website, keep relative.
+const HEFGE_API_BASE = (function(){ try{
+  const h = (location.hostname||'').toLowerCase();
+  if(h==='localhost' || h==='127.0.0.1' || h==='' || (typeof window!=='undefined' && window.Capacitor)) return 'https://freefiresensitivity.hefge.cloud';
+} catch(e){} return ''; })();
+function hefgeApiUrl(p){ return (typeof p==='string' && p.startsWith('/api/')) ? HEFGE_API_BASE + p : p; }
+
+
+// BOOT FIX v5: Show boot animation ONLY once per app open.
+// sessionStorage is cleared when app/tab is closed, so next open shows it again.
+(function(){
+  try{
+    var loader = document.getElementById('hefgeLoader');
+    if(sessionStorage.getItem('hefge_boot_seen')){
+      if(loader) loader.classList.add('done');
+      document.documentElement.classList.add('hefge-boot-seen');
+    } else {
+      // First page in this session - let animation play, then remember it
+      setTimeout(function(){ try{ sessionStorage.setItem('hefge_boot_seen','1'); }catch(e){} }, 3300);
+      // Also mark as seen if user taps a button before 3.3s, so next page skips it
+      document.addEventListener('click', function(){ try{ sessionStorage.setItem('hefge_boot_seen','1'); }catch(e){} }, {once:true});
+    }
+  }catch(e){}
+})();
+
+
 // NAV FIX v4: In the app there is no Cloudflare rewrite, so /account must become /account.html.
 // This catches ANY clean link that was missed in HTML and rewrites it before navigation.
 (function(){
@@ -28,8 +55,8 @@ updateAuthBtn();
 function saveDraft(){ try{ const ids=['manu','model','ram','refresh','dpi','fingers','style','weapon','drag','fire']; const d={}; let has=false; ids.forEach(id=>{ const el=document.getElementById(id); if(el && el.value){ d[id]=el.value; has=true; } }); if(has) localStorage.setItem('hefge_draft', JSON.stringify(d)); }catch{} }
 function restoreDraft(){ try{ const d=JSON.parse(localStorage.getItem('hefge_draft')||'{}'); Object.keys(d).forEach(id=>{ const el=document.getElementById(id); if(el) el.value=d[id]; }); }catch{} }
 function esc(s){return String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-async function api(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=getToken(); if(t) h.Authorization='Bearer '+t; const r=await fetch(path,{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({}))}; }
-async function apiAdmin(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=adminToken(); if(t) h.Authorization='Bearer '+t; const r=await fetch(path,{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({}))}; }
+async function api(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=getToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON - API not reachable'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error - could not reach HEFGE server. Check internet.'}}; } }
+async function apiAdmin(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=adminToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error'}}; } }
 
 async function hefgeCompleteOrder(orderId, btn){ if(btn) btn.textContent='STARTING...'; try{ const {data}=await api('/api/payments/initiate',{method:'POST', body:JSON.stringify({order_id:orderId})}); if(data && data.ok && data.checkout_url){ location.href=data.checkout_url; return; } alert((data&&data.error)||'Paystack not connected yet. Check Cloudflare secrets then Redeploy.'); }catch(e){ alert('Paystack not connected yet.'); } if(btn) btn.textContent='COMPLETE PAYMENT'; }
 async function hefgeCancelOrder(orderId){ if(!confirm('Cancel this pending order? You can create a new one after.')) return; try{ const {data}=await api('/api/orders/cancel',{method:'POST', body:JSON.stringify({order_id:orderId})}); if(data && data.ok){ location.reload(); return; } alert((data&&data.error)||'Cancel failed'); }catch(e){ alert('Cancel failed'); } }
@@ -39,7 +66,7 @@ async function loadPacks(){
   const {data}=await api('/api/products');
   let prods=(data.products||[]).filter(p=>p.id==='prod_basic'||p.id==='prod_pro'||p.slug==='basic'||p.slug==='pro');
   if(!prods.length) prods=(data.products||[]).slice(0,2);
-  if(!prods.length){ el.innerHTML='<div class="empty"><h3>No packages yet</h3><p class="muted">Run products-500-1000.sql in D1 Console.</p></div>'; return; }
+  if(!prods.length){ prods=[{id:'prod_basic', slug:'basic', name:'STANDARD', price_kobo:50000},{id:'prod_pro', slug:'pro', name:'PRO', price_kobo:100000}]; }
   el.innerHTML=prods.map(p=>{
     const isPro = p.id==='prod_pro' || p.slug==='pro'; const price=Math.round((p.price_kobo|| (isPro?100000:50000))/100); const name=isPro?'PRO':'STANDARD';
     const desc = isPro ? 'Full profile + DPI and HUD guide. Everything in Standard + Sniper, Free Look.' : 'Basic sensitivity profile. General, Red Dot, 2X and 4X settings based on your phone.';

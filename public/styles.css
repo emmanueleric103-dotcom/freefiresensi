@@ -95,3 +95,7 @@ input,select{width:100%;padding:12px;background:#050B18;border:1px solid var(--l
 
 /* Real scan honesty */
 .screen-confirm-btn{padding:10px 14px}
+
+/* BOOT FIX v5: only show boot animation once per app open */
+html.hefge-boot-seen .hefge-loader{display:none!important}
+.hefge-loader.no-boot{display:none!important}
