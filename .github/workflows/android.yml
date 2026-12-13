@@ -1,4 +1,4 @@
-name: Build HEFGE Android APK + AAB
+name: Build HEFGE Android APK + AAB - FIXED
 
 on:
   push:
@@ -16,7 +16,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
@@ -28,22 +27,33 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Install deps
-        run: npm ci || npm install
+        run: npm install
 
-      - name: Add Android platform (if missing)
+      - name: Remove broken android folder and rebuild fresh
         run: |
-          if [ ! -d "android/app/src/main/java/com/hefge" ]; then
-            npx cap add android
-          fi
-          npx cap sync android
+          rm -rf android
+          npx cap add android
+          echo "--- android folder rebuilt ---"
+          ls android/app/src/main/java/com/hefge/sensitivitylab/ || true
 
-      - name: Build DEBUG APK (for testing)
+      - name: Copy REAL native plugin into fresh project
+        run: |
+          mkdir -p android/app/src/main/java/com/hefge/sensitivitylab
+          cp capacitor-files/DeviceInfoPlugin.java android/app/src/main/java/com/hefge/sensitivitylab/DeviceInfoPlugin.java
+          cp capacitor-files/MainActivity.java android/app/src/main/java/com/hefge/sensitivitylab/MainActivity.java
+          echo "Plugin copied"
+          ls -l android/app/src/main/java/com/hefge/sensitivitylab/
+
+      - name: Sync web files
+        run: npx cap sync android
+
+      - name: Build DEBUG APK
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
 
-      - name: Build RELEASE AAB (for Play Store)
+      - name: Build RELEASE AAB
         run: |
           cd android
           ./gradlew bundleRelease --stacktrace
