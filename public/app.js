@@ -37,6 +37,31 @@ function initCustomize(){
   // --- PHONE DB ---
   const brandSel=document.getElementById('brandSelect'), modelSel=document.getElementById('modelSelect'), searchEl=document.getElementById('phoneSearch'), card=document.getElementById('phoneCard');
   let selectedPhone=null;
+  let scannedPhone=null; window.hefgeScan=null;
+  async function measureRefresh(){ return new Promise((res)=>{ let frames=0; const start=performance.now(); function tick(){ frames++; const el=performance.now()-start; if(el<1200){ requestAnimationFrame(tick); } else { res(Math.round(frames/(el/1000))); } } requestAnimationFrame(tick); }); }
+  function getGPU(){ try{ const c=document.createElement('canvas'); const gl=c.getContext('webgl')||c.getContext('experimental-webgl'); if(!gl) return 'Unknown'; const ext=gl.getExtension('WEBGL_debug_renderer_info'); if(ext){ return gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)||'Unknown'; } return 'Unknown'; }catch(e){ return 'Unknown'; } }
+  function guessModelFromUA(ua){ try{ const pats=[/(SM-[A-Z0-9]+)/i, /(TECNO [A-Z0-9\- ]+)/i, /(Infinix [A-Z0-9\- ]+)/i, /(Redmi [A-Za-z0-9 ]+)/i, /(POCO [A-Z0-9 ]+)/i, /(itel [A-Z0-9 ]+)/i, /(Galaxy [A-Za-z0-9 ]+)/i, /(Pixel [0-9a-zA-Z ]+)/i]; for(const p of pats){ const f=ua.match(p); if(f) return f[1].trim(); } if(/Android/i.test(ua)) return 'Android Phone (model hidden by browser)'; return 'Phone (model hidden by browser)'; }catch(e){ return 'Android Phone'; } }
+  async function runAutoScan(){
+    const btn=document.getElementById('scanBtn'); const resBox=document.getElementById('scanResult'); const again=document.getElementById('scanAgainBtn');
+    if(btn){ btn.textContent='SCANNING… KEEP THIS PAGE OPEN (2 SECONDS)…'; btn.disabled=true; }
+    try{
+      const w=window.innerWidth, h=window.innerHeight; const dpr=window.devicePixelRatio||1;
+      const measuredFps=await measureRefresh(); const refreshMeasured = measuredFps>=105?120: measuredFps>=75?90:60;
+      const physW=w*dpr, physH=h*dpr; const diagPx=Math.sqrt(physW*physW+physH*physH); const estInch=Math.max(5.5, Math.min(7.5, Math.round((diagPx/420)*10)/10));
+      const ram=navigator.deviceMemory||null; const cores=navigator.hardwareConcurrency||null; const gpu=getGPU(); const touchPts=navigator.maxTouchPoints||0; const conn=navigator.connection?(navigator.connection.effectiveType||''):''; const ua=navigator.userAgent||''; const modelGuess=guessModelFromUA(ua);
+      let tier=3, speedLabel='Medium'; if((ram||0)>=8 && (cores||0)>=8 && refreshMeasured>=90){ tier=5; speedLabel='Fast — High-end'; } else if((ram||0)>=6 && (cores||0)>=8){ tier=4; speedLabel='Fast — Mid-high'; } else if((ram||0)>=4){ tier=3; speedLabel='Medium'; } else { tier=2; speedLabel='Slow — Low RAM'; }
+      scannedPhone={ model_guess:modelGuess, screen_estimated:estInch, screen_inch:estInch, refresh_measured:refreshMeasured, refresh:refreshMeasured, ram_gb:ram, ram:ram, cpu_cores:cores, gpu:gpu, touch_points:touchPts, dpr:dpr, css_w:w, css_h:h, connection:conn, tier:tier, phone_tier:tier, speed_label:speedLabel, scanned_at:new Date().toISOString() };
+      window.hefgeScan=scannedPhone;
+      const set=(id,v)=>{ const el=document.getElementById(id); if(el) el.value=v; };
+      set('screenInch', estInch); if(ram) set('ram', ram); set('refresh', refreshMeasured); set('manu','Scanned'); set('model', modelGuess);
+      if(resBox){ resBox.style.display='block'; resBox.innerHTML=`<div style="border:1px solid #1E7A4A;border-radius:10px;padding:12px;background:#04120B"><span class="badge green">SCAN DONE • REAL MEASURED VALUES</span><h3 style="margin:8px 0 4px">${esc(modelGuess)}</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px">${[['SCREEN (EST.)', estInch+'\"'],['REFRESH (MEASURED)', refreshMeasured+' Hz'],['RAM', ram? ram+' GB':'Not shared by browser'],['CPU CORES', cores||'Unknown'],['GPU', esc(gpu)],['TOUCH POINTS', touchPts],['PIXEL RATIO', dpr],['SPEED', speedLabel]].map(([k,v])=>`<div style="background:#071A12;padding:8px;border-radius:8px"><div class="muted small" style="font-size:11px">${k}</div><b>${v}</b></div>`).join('')}</div><p class="muted small" style="margin:10px 0 0">Screen is estimated from pixels + pixel ratio — not 100% exact. Refresh is measured live. Model is guessed — browser hides exact model for privacy, so if it says “hidden”, just pick your model below or leave as Scanned. Now pick <b style="color:#fff">Grip + Style</b> below, then GENERATE.</p></div>`; }
+      if(again) again.style.display='inline-block'; if(btn){ btn.textContent='SCAN DONE — SCAN AGAIN IF YOU WANT'; btn.disabled=false; }
+      if(card){ card.style.display='block'; card.innerHTML=`<div><span class="badge green">AUTO-SCAN • REAL PHONE DATA</span><h3 style="margin:8px 0 4px">${esc(modelGuess)}</h3><p class="muted" style="margin:0">${estInch}\" estimated • ${refreshMeasured}Hz measured • ${ram? ram+'GB RAM':'RAM hidden'} • ${cores||'?'} cores • ${esc(gpu)}</p></div>`; }
+    }catch(e){ if(resBox){ resBox.style.display='block'; resBox.innerHTML=`<p class="muted">Scan failed (${esc(e.message)}). Use manual phone select below — it still works.</p>`; } if(btn){ btn.textContent='SCAN MY PHONE NOW'; btn.disabled=false; } }
+  }
+  const scanBtn=document.getElementById('scanBtn'); if(scanBtn) scanBtn.onclick=runAutoScan;
+  const scanAgainBtn=document.getElementById('scanAgainBtn'); if(scanAgainBtn) scanAgainBtn.onclick=runAutoScan;
+
   function brands(){ return [...new Set((window.HEFGE_PHONES||[]).map(p=>p[0]))].sort(); }
   function fillBrands(){ if(!brandSel) return; brandSel.innerHTML='<option value="">Select brand…</option>'+brands().map(b=>`<option value="${esc(b)}">${esc(b)}</option>`).join(''); }
   function fillModels(brand, filterText){
@@ -84,6 +109,11 @@ function initCustomize(){
       touch_sampling: p? p.touch : (parseInt(document.getElementById('touchInput')?.value||180)||180),
       phone_tier: p? p.tier : 3, chipset_tier: p? p.tier : 3,
       ram_gb: p? p.ram : (document.getElementById('ram')?.value||4), ram: p? p.ram : (document.getElementById('ram')?.value||4),
+      auto_scan: scannedPhone||window.hefgeScan||null,
+      scan_refresh_measured: scannedPhone? scannedPhone.refresh_measured : null,
+      scan_screen_estimated: scannedPhone? scannedPhone.screen_estimated : null,
+      scan_gpu: scannedPhone? scannedPhone.gpu : '',
+      scan_cpu_cores: scannedPhone? scannedPhone.cpu_cores : null,
       phone_speed: document.getElementById('phoneSpeed')?.value||'normal', phoneSpeed: document.getElementById('phoneSpeed')?.value||'normal',
       screen_size_label: document.getElementById('screenSize')?.value||'auto', screenSize: document.getElementById('screenSize')?.value||'auto',
       frame_rate: (document.getElementById('phoneSpeed')?.value==='laggy'?30: document.getElementById('phoneSpeed')?.value==='smooth'?120:60), fps: (document.getElementById('phoneSpeed')?.value==='laggy'?30: document.getElementById('phoneSpeed')?.value==='smooth'?120:60),

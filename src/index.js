@@ -251,6 +251,25 @@ function calcEngine(input, tier){
   else if(input.screen_size_label==='large'||input.screenSize==='large') screen=6.9;
   else if(input.screen_size_label==='normal'||input.screenSize==='normal') screen=6.6;
   if(screen<=6.3) screenLabel='small'; else if(screen>=6.8) screenLabel='large'; else screenLabel='normal';
+  // --- AUTO-SCAN v7: measured phone data overrides guess when present ---
+  const autoScan = input.auto_scan||null;
+  const scanRefresh = parseInt(input.scan_refresh_measured|| (autoScan&&autoScan.refresh_measured) || 0)||0;
+  const scanRam = parseFloat((autoScan&&autoScan.ram_gb)|| input.scan_ram || 0)||0;
+  const scanCores = parseInt((autoScan&&autoScan.cpu_cores)|| input.scan_cpu_cores || 0)||0;
+  const scanGpu = String((autoScan&&autoScan.gpu)|| input.scan_gpu || '').toLowerCase();
+  const scanScreen = parseFloat((autoScan&&autoScan.screen_estimated)|| input.scan_screen_estimated || 0)||0;
+  let scanAdj = 0; const scanNotes=[];
+  if(scanScreen && (!screenRaw || screenRaw===6.6 || Math.abs(scanScreen-screenRaw)>0.6)){
+    screen = scanScreen; if(screen<=6.3) screenLabel='small'; else if(screen>=6.8) screenLabel='large'; else screenLabel='normal';
+    scanNotes.push('Auto-Scan: screen estimated '+scanScreen+'\" from pixels — used for calculation.');
+  }
+  if(scanRefresh>=120){ scanAdj+=-2; scanNotes.push('Auto-Scan: measured 120Hz — smoother screen, -2 General to keep control.'); }
+  else if(scanRefresh===90){ scanAdj+=-1; scanNotes.push('Auto-Scan: measured 90Hz — -1 General.'); }
+  if(scanRam && scanRam<=3){ scanAdj+=-3; scanNotes.push('Auto-Scan: low RAM ('+scanRam+'GB) — phone can lag, -3 General for stability.'); if(speedRaw==='normal') speedRaw='laggy'; }
+  else if(scanRam>=8){ scanAdj+=1; scanNotes.push('Auto-Scan: '+scanRam+'GB RAM — strong phone, +1 General.'); }
+  if(scanCores && scanCores<=4){ scanAdj+=-2; scanNotes.push('Auto-Scan: '+scanCores+' CPU cores — weaker chip, -2 General.'); }
+  if(scanGpu.includes('mali-g52')||scanGpu.includes('adreno 610')||scanGpu.includes('powervr ge8320')){ scanAdj+=-2; scanNotes.push('Auto-Scan: low-end GPU — -2 General for stability.'); }
+
   const gripRaw = String(input.grip||'').toLowerCase();
   const fingers = parseInt(input.fingers|| (gripRaw.includes('5')?5: gripRaw.includes('4')?4: gripRaw.includes('3')?3: 2))||2;
   const gyroOn = (String(input.gyro||'').toLowerCase()==='on' || input.gyro_enabled===true || gripRaw.includes('gyro'));
@@ -305,7 +324,7 @@ function calcEngine(input, tier){
   }
   let out={};
   for(const k of Object.keys(ANCHOR)){
-    let v = ANCHOR[k] + total(k);
+    let v = ANCHOR[k] + total(k) + (k==='general'? scanAdj : k==='red_dot'? Math.round(scanAdj*0.8) : Math.round(scanAdj*0.5));
     if(tier==='pro'){
       if(k==='general') v+=2; if(k==='red_dot') v+=2; if(k==='scope_2x') v-=3; if(k==='scope_4x') v-=3; if(k==='sniper') v-=3; if(k==='free_look') v+=5;
     }
@@ -316,7 +335,7 @@ function calcEngine(input, tier){
   let fire = grip==='thumb2'?54 : grip==='claw3'?50 : grip==='claw4'?47 : grip==='claw5'?46 : grip.startsWith('gyro')?48 : 50;
   if(screenLabel==='large') fire-=2; if(screenLabel==='small') fire+=2; if(tier==='pro') fire-=2; fire=clamp(fire,44,56);
   const gyroSens = gyroOn ? (tier==='pro'?108:96) : 0;
-  const generalMath = 'General '+out.general+' = Anchor 182 '+(total('general')>=0?'+':'')+total('general')+' (Speed '+(sA.general>=0?'+':'')+sA.general+' + Screen '+(scA.general>=0?'+':'')+scA.general+' + Grip '+(gA.general>=0?'+':'')+gA.general+' + Style '+(stA.general>=0?'+':'')+stA.general+')'+(tier==='pro'?' + Pro +2':'');
+  const generalMath = 'General '+out.general+' = Anchor 182 '+(scanAdj!==0?' + Scan '+(scanAdj>=0?'+':'')+scanAdj+' ':'')++(total('general')>=0?'+':'')+total('general')+' (Speed '+(sA.general>=0?'+':'')+sA.general+' + Screen '+(scA.general>=0?'+':'')+scA.general+' + Grip '+(gA.general>=0?'+':'')+gA.general+' + Style '+(stA.general>=0?'+':'')+stA.general+')'+(tier==='pro'?' + Pro +2':'');
   const explanations=[
     (brand&&model?brand+' '+model:'Phone not selected - using Speed + Screen')+' | Speed: '+speedRaw+' | Screen: '+screenLabel+' ('+screen+'") | Grip: '+grip+' | Style: '+pickStyle+'.',
     generalMath,
@@ -324,6 +343,8 @@ function calcEngine(input, tier){
     tier==='pro' ? 'Pro > Standard: Pro flick +2, but scope -3 / sniper -3 = steadier. Faster on flick, calmer on scope.' : 'Standard = full Anchor + your corrections. Free = Anchor -10, half corrections.',
     'Test in Training Ground: drag up slowly. If past head, -5 General. If below head, +5 General. Do not change DPI and in-game at same time.'
   ];
+  if(scanNotes.length) explanations.push(...scanNotes);
+  if(scanAdj!==0) explanations.push('Auto-Scan total adjustment: '+(scanAdj>=0?'+':'')+scanAdj+' General (applied to all scopes, scaled).');
   return {general:clamp200(out.general), red_dot:clamp200(out.red_dot), scope_2x:clamp200(out.scope_2x), scope_4x:clamp200(out.scope_4x), sniper:clamp200(out.sniper), free_look:clamp200(out.free_look),
     fire_button_size:fire, dpi_recommended:dpi, gyro_sensitivity:gyroSens, gyro_enabled:gyroOn,
     hud_recommendation:(tier==='pro'?'PRO':'STANDARD')+' HUD: '+grip+' grip, fire '+fire+'%, DPI '+dpi+'.',
