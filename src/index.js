@@ -295,7 +295,7 @@ function calcEngine(input, tier){
   const FLOORS = {general:160, red_dot:155, scope_2x:145, scope_4x:130, sniper:65, free_look:115};
   if(tier==='free'){
     let out={};
-    for(const k of Object.keys(ANCHOR)) out[k]=clamp(ANCHOR[k] + total(k)*0.5 - 10, FLOORS[k]-8, CAPS[k]));
+    for(const k of Object.keys(ANCHOR)) out[k]=clamp(ANCHOR[k] + total(k)*0.5 - 10, FLOORS[k]-8, CAPS[k]);
     return {general:out.general, red_dot:out.red_dot, scope_2x:out.scope_2x, scope_4x:out.scope_4x, sniper:out.sniper, free_look:out.free_look,
       fire_button_size:50, dpi_recommended:430, gyro_sensitivity: gyroOn?80:0, gyro_enabled: gyroOn,
       hud_recommendation:'FREE PREVIEW - Anchor 182 minus 10. Paid is fully tuned.',
