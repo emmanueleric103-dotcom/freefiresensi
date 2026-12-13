@@ -1,1 +1,0 @@
-FIX: Free preview now shows FREE ONLY. Standard/Pro numbers are LOCKED (blurred + lock). Backend /api/engine/calculate rejects tier!=free with 403. Display reverted to clean single-column list (no cramped 3-col table, no cut-off PRO/DPI). Download FREE only. Paid numbers only after payment in My Account.

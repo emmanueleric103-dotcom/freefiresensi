@@ -2,6 +2,7 @@ name = "freefiresensi"
 main = "src/index.js"
 compatibility_date = "2025-01-01"
 compatibility_flags = ["nodejs_compat"]
+workers_dev = true
 
 [assets]
 directory = "./public"
@@ -12,6 +13,3 @@ run_worker_first = true
 binding = "DB"
 database_name = "hefge-sensitivity-lab-db"
 database_id = "4a0af271-9673-438d-9e27-98d7ce8be410"
-
-[vars]
-ENVIRONMENT = "production"
