@@ -1,0 +1,1 @@
+FIX v2: Removed broken setup-android step that asks y/N. Uses preinstalled SDK + yes | sdkmanager --licenses. Also Node 22 + setup-node v5 + setup-java v5 to remove deprecation warnings.
