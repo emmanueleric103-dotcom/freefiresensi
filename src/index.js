@@ -317,7 +317,7 @@ function calcEngine(input, tier){
   let fire = grip==='thumb2'?54 : grip==='claw3'?50 : grip==='claw4'?47 : grip==='claw5'?46 : grip.startsWith('gyro')?48 : 50;
   if(screenLabel==='large') fire-=2; if(screenLabel==='small') fire+=2; if(tier==='pro') fire-=2; fire=clamp(fire,44,56);
   const gyroSens = gyroOn ? (tier==='pro'?108:96) : 0;
-  const generalMath = 'General '+out.general+' = Anchor 182 '+(scanAdj!==0?' + Scan '+(scanAdj>=0?'+':'')+scanAdj+' ':'')++(total('general')>=0?'+':'')+total('general')+' (Speed '+(sA.general>=0?'+':'')+sA.general+' + Screen '+(scA.general>=0?'+':'')+scA.general+' + Grip '+(gA.general>=0?'+':'')+gA.general+' + Style '+(stA.general>=0?'+':'')+stA.general+')'+(tier==='pro'?' + Pro +2':'');
+  const generalMath = 'General '+out.general+' = Anchor 182 '+(scanAdj!==0?' + Scan '+(scanAdj>=0?'+':'')+scanAdj+' ':'')+(total('general')>=0?'+':'')+total('general')+' (Speed '+(sA.general>=0?'+':'')+sA.general+' + Screen '+(scA.general>=0?'+':'')+scA.general+' + Grip '+(gA.general>=0?'+':'')+gA.general+' + Style '+(stA.general>=0?'+':'')+stA.general+')'+(tier==='pro'?' + Pro +2':'');
   const explanations=[
     (brand&&model?brand+' '+model:'Phone not selected - using Speed + Screen')+' | Speed: '+speedRaw+' | Screen: '+screenLabel+' ('+screen+'") | Grip: '+grip+' | Style: '+pickStyle+'.',
     generalMath,
