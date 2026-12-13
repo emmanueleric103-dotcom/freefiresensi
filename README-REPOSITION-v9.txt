@@ -1,0 +1,1 @@
+REPOSITION v9: hacking 2050 style RESTORED (dark grid, neon, hudbar, boot terminal). Only placement fixed: header 1 row with scroll nav, no duplicate My Account/Admin in top nav, hero/buttons/spec-grid 2-col on phone, loader hides 1.6s + safety. Includes API FIX v6 + NAV v4.
