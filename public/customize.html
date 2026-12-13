@@ -5,114 +5,144 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HEFGE Lab">
 <link rel="apple-touch-icon" href="/icon-192.png">
-</head></head><body data-page="customize"><div class="hudbar"><div class="hudbar-inner"><span>HEFGE // SENSITIVITY LAB &mdash; SYSTEM <b>2080</b> &mdash; LAGOS NODE <b>ONLINE</b></span><span>PAYSTACK &middot; CARD &middot; BANK &middot; USSD</span></div></div>
+</head></head></head><body data-page="customize"><div class="hudbar"><div class="hudbar-inner"><span>HEFGE // SENSITIVITY LAB &mdash; SYSTEM <b>2080</b> &mdash; LAGOS NODE <b>ONLINE</b></span><span>PAYSTACK &middot; CARD &middot; BANK &middot; USSD</span></div></div>
 <header class="header"><div class="wrap header-inner"><a class="logo" href="/">HEFGE<span>SENSITIVITY LAB &middot; 2080</span></a>
 <nav class="topnav"><a href="/">Home</a><a href="/packages">Packages</a><a href="/customize" class="active">Customize</a><a href="/free-fire-sensitivity-guide">Guide</a><a href="/account">My Account</a><a href="/admin">Admin</a></nav>
 <a id="authBtn" class="btn btn-outline small" href="/login">SIGN IN</a></div></header>
 <main class="wrap">
 <section style="padding:22px 0 0">
-<div class="kicker">SCAN ONLY // NO TYPING // FREE FIRST</div>
-<h1 style="font-size:34px">SCAN. GET FREE.<br>UPGRADE IF YOU WANT.</h1>
-<p class="muted">1. Tap SCAN — we read your phone. 2. You get your <b style="color:#fff">FREE sensitivity</b> instantly. 3. If you want full calibration, upgrade to Standard or Pro below.</p>
+<div class="kicker">REAL SCAN // NO FAKE NUMBERS</div>
+<h1 style="font-size:32px">REAL SCAN.<br>REAL NUMBERS.<br>REAL SENSITIVITY.</h1>
+<p class="muted">We will <b style="color:#fff">not</b> show you a fake exact model or fake exact screen size. A website cannot see those. Below you see <b style="color:#00FF88">what the browser really measured</b> and <b style="color:#FFC107">what you must confirm</b>. Then you do a real drag test. Then we calculate.</p>
+<div class="panel" style="background:#071A12;border-color:#1E4A2E">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+<div><b style="color:#00FF88">✓ BROWSER CAN REALLY SEE</b><p class="muted small" style="margin:6px 0 0">Refresh rate (timed frames), GPU name, CPU cores, RAM bucket, screen pixels, pixel ratio, touch points, your drag speed.</p></div>
+<div><b style="color:#FFC107">✕ BROWSER CANNOT SEE</b><p class="muted small" style="margin:6px 0 0">Exact model (e.g. Spark 20), exact screen inches, exact touch sampling Hz. Any site that shows those as “measured” is guessing. We ask you to confirm them.</p></div>
+</div>
+</div>
 <div id="installBanner" class="panel" style="background:#0A1A12;border-color:#1E7A4A;display:none">
 <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
-<div><b style="color:#00FF88">📱 INSTALL HEFGE AS AN APP</b><p class="muted small" style="margin:4px 0 0">Add to home screen — opens like an app, works offline for your saved settings.</p></div>
+<div><b style="color:#00FF88">📱 INSTALL HEFGE AS AN APP</b><p class="muted small" style="margin:4px 0 0">Add to home screen — opens like an app.</p></div>
 <button class="btn" id="installBtn" type="button">INSTALL APP</button>
 </div>
 <p class="muted small" id="installHint" style="margin:8px 0 0;display:none">On Android Chrome: tap ⋮ menu → Add to Home screen → Install.</p>
 </div>
 </section>
 
-<div class="stepper"><span class="stepper-item active"><span class="dot">1</span> SCAN</span><span>&rarr;</span><span class="stepper-item"><span class="dot">2</span> FREE</span><span>&rarr;</span><span class="stepper-item"><span class="dot">3</span> UPGRADE</span></div>
+<div class="stepper"><span class="stepper-item active"><span class="dot">1</span> REAL SCAN</span><span>&rarr;</span><span class="stepper-item"><span class="dot">2</span> CONFIRM</span><span>&rarr;</span><span class="stepper-item"><span class="dot">3</span> DRAG TEST</span><span>&rarr;</span><span class="stepper-item"><span class="dot">4</span> FREE</span></div>
 
 <div id="prodSummary" class="panel" style="margin-bottom:14px"><p class="muted">Loading package…</p></div>
 
-<!-- STEP 1 SCAN -->
+<!-- STEP 1 REAL SCAN -->
 <div class="panel" style="background:#04120B;border-color:#00FF88">
-<div>
-<h3 style="margin:0">1 // SCAN MY PHONE — TAP ONCE</h3>
-<p class="muted small" style="margin:6px 0 0">No app. No download. No login. No typing. We read what your browser can see: screen, refresh rate, RAM, CPU, GPU, touch. We <b style="color:#fff">cannot</b> read your Free Fire account, password or files.</p>
+<h3 style="margin:0">1 // REAL SCAN — TAP ONCE</h3>
+<p class="muted small" style="margin:6px 0 0">We measure refresh 3 times, GPU, RAM, CPU, pixels — live, in front of you. No fake model, no fake inches.</p>
 <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
-<button class="btn" id="scanBtn" type="button" style="flex:1;min-width:220px;font-size:16px;padding:16px">⚡ SCAN MY PHONE NOW</button>
+<button class="btn" id="scanBtn" type="button" style="flex:1;min-width:220px;font-size:16px;padding:16px">⚡ START REAL SCAN</button>
 <button class="btn btn-outline" id="scanAgainBtn" type="button" style="display:none">SCAN AGAIN</button>
 </div>
 <div id="scanResult" style="display:none;margin-top:14px"></div>
 </div>
-</div>
 
-<!-- STEP 1B - 2 QUICK QUESTIONS -->
-<div class="panel" id="gripPanel" style="margin-top:14px">
-<h3 style="margin:0">2 // HOW YOU PLAY — 2 TAPS ONLY</h3>
-<p class="muted small">Scan cannot see how you hold your phone. Pick these 2, then we generate.</p>
-<div class="row">
-<div><label>Grip — how you hold phone</label><select id="grip"><option value="thumb2">Thumb — 2 fingers</option><option value="claw3">Claw — 3 fingers</option><option value="claw4" selected>Claw — 4 fingers</option><option value="claw5">Claw — 5 fingers</option><option value="gyroThumb">Gyro + Thumb</option><option value="gyroClaw">Gyro + Claw</option></select></div>
-<div><label>Play Style</label><select id="style"><option value="balanced" selected>Balanced</option><option value="rusher">Rusher — fast push</option><option value="sniper">Sniper — steady long shot</option><option value="support">Support — mid-range</option></select></div>
+<!-- STEP 2 CONFIRM -->
+<div class="panel" id="confirmPanel" style="margin-top:14px;display:none">
+<h3 style="margin:0">2 // YOU CONFIRM — BROWSER CANNOT SEE THESE</h3>
+<p class="muted small">Tap what is true for your phone. This is not a guess — you know your phone.</p>
+<div style="margin-top:14px">
+<label>YOUR PHONE MODEL — type it (e.g. TECNO Spark 20, Infinix Hot 40, Samsung A15)</label>
+<input id="manu" placeholder="Type your phone model…" style="width:100%;padding:12px;margin-top:6px;background:#04070F;border:1px solid #1E2E44;color:#fff;border-radius:8px">
+<input type="hidden" id="model" value="">
+<div style="margin-top:8px"><button class="btn btn-outline" id="showPhoneListBtn" type="button">OR PICK FROM LIST</button></div>
+<div id="phoneListWrap" style="display:none;margin-top:10px">
+<div class="row"><div><label>Search</label><input id="phoneSearch2" placeholder="Type e.g. Spark 20…"></div><div><label>Brand</label><select id="brandSelect2"><option value="">Select brand…</option></select></div></div>
+<div class="row"><div><label>Model</label><select id="modelSelect2"><option value="">Select brand first…</option></select></div><div><label>&nbsp;</label><button class="btn btn-outline" id="useManualPhoneBtn" type="button" style="width:100%">USE THIS PHONE</button></div></div>
 </div>
-<div class="row" style="display:none">
-<div><label>Weapon</label><select id="weapon"><option value="all" selected>All-round</option><option value="smg">SMG</option><option value="rifle">Rifle</option><option value="shotgun">Shotgun</option><option value="sniper">Sniper</option></select></div>
-<div><label>Drag</label><select id="drag"><option value="balanced" selected>Balanced</option><option value="fast">Fast</option><option value="controlled">Controlled</option></select></div>
 </div>
-<div class="row" style="display:none">
-<div><label>Phone Speed</label><select id="phoneSpeed"><option value="laggy">Lags / heats — Low</option><option value="normal" selected>Normal</option><option value="smooth">Very smooth — High</option></select></div>
-<div><label>Screen Size</label><select id="screenSize"><option value="auto" selected>Auto — from scan</option><option value="small">Small — under 6.4"</option><option value="normal">Normal — 6.5 to 6.7"</option><option value="large">Large — 6.8" +</option></select></div>
+<div style="margin-top:16px">
+<label>YOUR SCREEN SIZE — tap your real size</label>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+<button type="button" class="btn btn-outline screen-confirm-btn" data-screen="6.4" data-label="Small (~6.4\")">SMALL ~6.4"</button>
+<button type="button" class="btn screen-confirm-btn" data-screen="6.6" data-label="Normal (~6.6\")">NORMAL ~6.6"</button>
+<button type="button" class="btn btn-outline screen-confirm-btn" data-screen="6.8" data-label="Large (~6.8\")">LARGE ~6.8"</button>
+</div>
+<p class="muted small" id="screenConfirmMsg" style="margin:8px 0 0">Current: <b style="color:#fff">Normal (~6.6") — you confirmed</b> — change it if your phone is smaller / bigger.</p>
+</div>
+<div style="margin-top:16px">
+<label>HOW YOU HOLD + PLAY — 2 taps</label>
+<div class="row"><div><label>Grip</label><select id="grip"><option value="thumb2">Thumb — 2 fingers</option><option value="claw3">Claw — 3 fingers</option><option value="claw4" selected>Claw — 4 fingers</option><option value="claw5">Claw — 5 fingers</option><option value="gyroThumb">Gyro + Thumb</option><option value="gyroClaw">Gyro + Claw</option></select></div>
+<div><label>Play Style</label><select id="style"><option value="balanced" selected>Balanced</option><option value="rusher">Rusher — fast push</option><option value="sniper">Sniper — steady</option><option value="support">Support — mid-range</option></select></div></div>
 </div>
 <!-- Hidden fields kept for engine -->
-<input type="hidden" id="phoneSearch"><input type="hidden" id="manu"><input type="hidden" id="model">
-<input type="hidden" id="screenInch" value="6.6"><input type="hidden" id="ram" value="4"><input type="hidden" id="refresh" value="60"><input type="hidden" id="touchInput" value="180">
+<input type="hidden" id="phoneSearch"><input type="hidden" id="screenInch" value="6.6"><input type="hidden" id="ram" value="4"><input type="hidden" id="refresh" value="60"><input type="hidden" id="touchInput" value="180">
 <input type="hidden" id="dpi" value="400"><input type="hidden" id="fire" value="50">
 <select id="brandSelect" style="display:none"><option value=""></option></select>
 <select id="modelSelect" style="display:none"><option value=""></option></select>
 <div id="phoneCard" style="display:none"></div>
 <div id="manualBox" style="display:none"></div>
 <button id="notListedBtn" type="button" style="display:none">MANUAL</button>
-<div style="margin-top:16px">
-<button class="btn btn-cyan" id="previewBtn" type="button" style="width:100%;font-size:16px;padding:16px">GENERATE MY FREE SENSITIVITY →</button>
-<p class="muted small" style="text-align:center;margin:8px 0 0">After scan, this runs automatically. Tap again if you change Grip / Style.</p>
-</div>
+<select id="weapon" style="display:none"><option value="all" selected>All-round</option></select>
+<select id="drag" style="display:none"><option value="balanced" selected>Balanced</option></select>
+<select id="phoneSpeed" style="display:none"><option value="normal" selected>Normal</option></select>
+<select id="screenSize" style="display:none"><option value="auto" selected>Auto</option></select>
 </div>
 
-<!-- STEP 2+3 RESULT -->
+<!-- STEP 3 DRAG TEST - REAL -->
+<div class="panel" id="dragTestPanel" style="margin-top:14px;display:none">
+<h3 style="margin:0">3 // REAL DRAG TEST — YOUR FINGER, NOT A GUESS</h3>
+<p class="muted small">Drag the green dot to the yellow target 3 times. We measure your real speed + control. This is what makes your sensitivity yours — not a copy-paste number.</p>
+<div id="dragTestArea" style="position:relative;height:180px;background:#02040A;border:1px solid #1E7A4A;border-radius:10px;margin-top:12px;overflow:hidden;touch-action:none">
+<div id="dragTarget" style="position:absolute;width:48px;height:48px;border-radius:50%;background:#FFC107;box-shadow:0 0 16px rgba(255,193,7,.7);display:flex;align-items:center;justify-content:center;font-size:22px">🎯</div>
+<div id="dragDot" style="position:absolute;width:44px;height:44px;border-radius:50%;background:#00FF88;box-shadow:0 0 16px rgba(0,255,136,.8);display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none;z-index:2">👆</div>
+<div style="position:absolute;bottom:8px;left:10px;font-size:11px;color:#8A97AC">Drag the GREEN dot to the YELLOW target</div>
+</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center">
+<button class="btn" id="startDragTestBtn" type="button">START DRAG TEST (3 TRIES)</button>
+<button class="btn btn-outline" id="skipDragTestBtn" type="button">SKIP — USE BALANCED</button>
+<span id="dragTestStatus" class="muted small">Not done yet — do it for a real calibration.</span>
+</div>
+<div id="dragTestResult" style="display:none;margin-top:12px"></div>
+</div>
+
+<!-- STEP 4 FREE -->
+<div class="panel" id="generatePanel" style="margin-top:14px;display:none">
+<h3 style="margin:0">4 // GENERATE YOUR FREE SENSITIVITY</h3>
+<p class="muted small">Uses: measured refresh + measured GPU + measured RAM/CPU + your confirmed model + your confirmed screen + your drag test + your grip/style. No fake numbers.</p>
+<button class="btn btn-cyan" id="previewBtn" type="button" style="width:100%;font-size:16px;padding:16px;margin-top:12px">GENERATE MY FREE SENSITIVITY →</button>
+<p class="muted small" style="text-align:center;margin:8px 0 0">After you tap, you will see HOW we calculated it — every input listed.</p>
+</div>
+
 <div id="preview" style="margin-top:14px"></div>
 <div id="checkoutBox" style="margin-top:14px"></div>
 <p id="authMsg" class="muted small" style="margin-top:10px"></p>
 
-<div class="panel" style="margin-top:14px">
-<h3 style="margin:0">CAN'T SCAN? PICK PHONE MANUALLY</h3>
-<p class="muted small">Only if scan fails. Tap to open the old phone list.</p>
-<button class="btn btn-outline" id="manualToggleBtn" type="button">SHOW PHONE LIST</button>
-<div id="manualPhoneWrap" style="display:none;margin-top:14px">
-<div class="row"><div><label>Search phone</label><input id="phoneSearch2" placeholder="Type e.g. Spark 20, Hot 40, A15…"></div><div><label>Brand</label><select id="brandSelect2"><option value="">Select brand…</option></select></div></div>
-<div class="row"><div><label>Model</label><select id="modelSelect2"><option value="">Select brand first…</option></select></div><div><label>&nbsp;</label><button class="btn btn-outline" id="useManualPhoneBtn" type="button" style="width:100%">USE THIS PHONE + GENERATE FREE</button></div></div>
-</div>
-</div>
-
-<section class="section"><div class="kicker">How it works</div><h2>Scan → Free → Upgrade</h2><p class="muted">Free = your phone's real scan, Anchor 182 -10, half corrections. Standard ₦500 = full Anchor + your corrections. Pro ₦1,000 = full + Pro flick + steadier scope.</p><p class="muted">Guides: <a href="/free-fire-sensitivity-calculator" style="color:var(--cyan)">Calculator guide</a> · <a href="/best-free-fire-sensitivity-android" style="color:var(--cyan)">Best sensitivity for Android</a> · <a href="/free-fire-headshot-settings" style="color:var(--cyan)">Headshot settings</a></p></section>
+<section class="section"><div class="kicker">How it works</div><h2>Real Scan → Confirm → Drag Test → Free → Upgrade</h2><p class="muted">Free = real scan + your drag test, Anchor 182 -10, half corrections. Standard ₦500 = full Anchor + your corrections. Pro ₦1,000 = full + Pro flick + steadier scope.</p><p class="muted">Guides: <a href="/free-fire-sensitivity-calculator" style="color:var(--cyan)">Calculator guide</a> · <a href="/best-free-fire-sensitivity-android" style="color:var(--cyan)">Best sensitivity for Android</a> · <a href="/free-fire-headshot-settings" style="color:var(--cyan)">Headshot settings</a></p></section>
 </main>
 
-<!-- HACKING SCAN OVERLAY -->
+<!-- HACKING SCAN OVERLAY - NOW SHOWS REAL STEPS -->
 <div id="scanOverlay" class="scan-overlay" style="display:none">
 <div class="scan-box">
-<div class="scan-top"><span>HEFGE // DEEP SCAN</span><span class="scan-live"><i></i> SCANNING…</span></div>
+<div class="scan-top"><span>HEFGE // REAL SCAN</span><span class="scan-live"><i></i> MEASURING…</span></div>
 <div class="scan-phone">
 <div class="scan-radar"></div>
 <div class="scan-beam"></div>
 <div class="scan-phone-inner">
-<div style="font-size:11px;letter-spacing:.2em;color:#7BE8FF">TARGET DEVICE</div>
-<div style="font-size:22px;font-weight:900;margin:6px 0">ANDROID PHONE</div>
+<div style="font-size:11px;letter-spacing:.2em;color:#7BE8FF">MEASURING LIVE — NOT FAKING</div>
+<div style="font-size:18px;font-weight:900;margin:6px 0">REAL VALUES APPEAR AS WE MEASURE</div>
 <div id="scanLiveValues" class="scan-live-values">
-<div><span>SCREEN</span><b id="scanLiveScreen">—</b></div>
-<div><span>REFRESH</span><b id="scanLiveRefresh">—</b></div>
-<div><span>RAM</span><b id="scanLiveRam">—</b></div>
-<div><span>CPU</span><b id="scanLiveCpu">—</b></div>
-<div><span>GPU</span><b id="scanLiveGpu">—</b></div>
-<div><span>TOUCH</span><b id="scanLiveTouch">—</b></div>
+<div><span>REFRESH 1/3</span><b id="scanLiveRefresh">—</b></div>
+<div><span>REFRESH 2/3</span><b id="scanLiveRefresh2">—</b></div>
+<div><span>REFRESH 3/3</span><b id="scanLiveRefresh3">—</b></div>
+<div><span>GPU (WEBGL)</span><b id="scanLiveGpu">—</b></div>
+<div><span>RAM BUCKET</span><b id="scanLiveRam">—</b></div>
+<div><span>CPU CORES</span><b id="scanLiveCpu">—</b></div>
 </div>
+<div style="margin-top:10px;text-align:left;font-size:11px;color:#8A97AC">SCREEN PIXELS: <span id="scanLiveScreen" style="color:#fff">—</span> • PIXEL RATIO: <span id="scanLiveTouch" style="color:#fff">—</span></div>
 </div>
 </div>
 <div class="scan-terminal" id="scanTerminal"></div>
 <div class="scan-progress"><div id="scanProgressBar" class="scan-progress-fill"></div></div>
-<div class="scan-progress-row"><span id="scanProgressPct">0%</span><span id="scanProgressMsg">INITIALIZING SCAN…</span></div>
-<p class="muted small" style="text-align:center;margin:10px 0 0">Do not close this page. Scan takes ~4 seconds.</p>
+<div class="scan-progress-row"><span id="scanProgressPct">0%</span><span id="scanProgressMsg">STARTING REAL MEASUREMENT…</span></div>
+<p class="muted small" style="text-align:center;margin:10px 0 0">We measure, we don't invent. Do not close this page.</p>
 </div>
 </div>
-<footer class="footer"><div class="wrap footer-grid"><div><div class="logo" style="color:#fff">HEFGE<span>SENSITIVITY LAB &middot; 2080</span></div><p>Free Fire sensitivity settings, calibrated for your phone model, DPI and play style.</p><p class="muted small">Standard ₦500 &middot; Pro ₦1,000 &middot; Pay once. Verified by Paystack.</p><p class="muted small">HEFGE Sensitivity Lab is an independent calibration service. It is not affiliated with or endorsed by Garena. Free Fire is a trademark of Garena.</p></div><div><h4>SHOP</h4><a href="/packages">Standard &mdash; ₦500</a><a href="/packages">Pro &mdash; ₦1,000</a><a href="/customize">Customize</a><a href="/free-fire-sensitivity-calculator">Sensitivity Calculator</a></div><div><h4>GUIDES</h4><a href="/free-fire-sensitivity-guide">Sensitivity Guide</a><a href="/best-free-fire-sensitivity-android">Best Sensitivity for Android</a><a href="/free-fire-headshot-settings">Headshot Settings</a><a href="/about">About HEFGE</a></div><div><h4>ACCOUNT</h4><a href="/login">Sign in</a><a href="/register">Create account</a><a href="/account">My Account</a></div><div><h4>SYSTEM</h4><a href="/faq">FAQ</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div></div><div class="wrap footer-bottom"><span>HEFGE SENSITIVITY LAB &middot; 2080</span><span>Sensitivity improves control. It does not guarantee headshots. No card details stored by HEFGE.</span></div></footer><nav class="bottomnav"><a href="/" data-nav="home">HOME</a><a href="/packages" data-nav="packages">PACKAGES</a><a href="/customize" data-nav="customize">CUSTOMIZE</a><a href="/account" data-nav="account">ACCOUNT</a></nav><script src="/phones.js"></script><script src="/app.js"></script><nav class="bottomnav"><a href="/" data-nav="home">HOME</a><a href="/packages" data-nav="packages">PACKAGES</a><a href="/customize" data-nav="customize">CUSTOMIZE</a><a href="/account" data-nav="account">ACCOUNT</a></nav><script src="/phones.js"></script><script src="/app.js"></script><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>{navigator.serviceWorker.register("/sw.js").catch(()=>{});});}</script></body></html>
+<footer class="footer"><div class="wrap footer-grid"><div><div class="logo" style="color:#fff">HEFGE<span>SENSITIVITY LAB &middot; 2080</span></div><p>Free Fire sensitivity settings, calibrated for your phone model, DPI and play style.</p><p class="muted small">Standard ₦500 &middot; Pro ₦1,000 &middot; Pay once. Verified by Paystack.</p><p class="muted small">HEFGE Sensitivity Lab is an independent calibration service. It is not affiliated with or endorsed by Garena. Free Fire is a trademark of Garena.</p></div><div><h4>SHOP</h4><a href="/packages">Standard &mdash; ₦500</a><a href="/packages">Pro &mdash; ₦1,000</a><a href="/customize">Customize</a><a href="/free-fire-sensitivity-calculator">Sensitivity Calculator</a></div><div><h4>GUIDES</h4><a href="/free-fire-sensitivity-guide">Sensitivity Guide</a><a href="/best-free-fire-sensitivity-android">Best Sensitivity for Android</a><a href="/free-fire-headshot-settings">Headshot Settings</a><a href="/about">About HEFGE</a></div><div><h4>ACCOUNT</h4><a href="/login">Sign in</a><a href="/register">Create account</a><a href="/account">My Account</a></div><div><h4>SYSTEM</h4><a href="/faq">FAQ</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div></div><div class="wrap footer-bottom"><span>HEFGE SENSITIVITY LAB &middot; 2080</span><span>Sensitivity improves control. It does not guarantee headshots. No card details stored by HEFGE.</span></div></footer><nav class="bottomnav"><a href="/" data-nav="home">HOME</a><a href="/packages" data-nav="packages">PACKAGES</a><a href="/customize" data-nav="customize">CUSTOMIZE</a><a href="/account" data-nav="account">ACCOUNT</a></nav><script src="/phones.js"></script><script src="/app.js"></script><nav class="bottomnav"><a href="/" data-nav="home">HOME</a><a href="/packages" data-nav="packages">PACKAGES</a><a href="/customize" data-nav="customize">CUSTOMIZE</a><a href="/account" data-nav="account">ACCOUNT</a></nav><script src="/phones.js"></script><script src="/app.js"></script><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>{navigator.serviceWorker.register("/sw.js").catch(()=>{});});}</script><nav class="bottomnav"><a href="/" data-nav="home">HOME</a><a href="/packages" data-nav="packages">PACKAGES</a><a href="/customize" data-nav="customize">CUSTOMIZE</a><a href="/account" data-nav="account">ACCOUNT</a></nav><script src="/phones.js"></script><script src="/app.js"></script><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>{navigator.serviceWorker.register("/sw.js").catch(()=>{});});}</script></body></html>

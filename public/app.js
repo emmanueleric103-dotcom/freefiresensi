@@ -38,10 +38,38 @@ function initCustomize(){
   const brandSel=document.getElementById('brandSelect'), modelSel=document.getElementById('modelSelect'), searchEl=document.getElementById('phoneSearch'), card=document.getElementById('phoneCard');
   let selectedPhone=null;
   let scannedPhone=null; window.hefgeScan=null;
-  async function measureRefresh(){ return new Promise((res)=>{ let frames=0; const start=performance.now(); function tick(){ frames++; const el=performance.now()-start; if(el<1200){ requestAnimationFrame(tick); } else { res(Math.round(frames/(el/1000))); } } requestAnimationFrame(tick); }); }
-  function getGPU(){ try{ const c=document.createElement('canvas'); const gl=c.getContext('webgl')||c.getContext('experimental-webgl'); if(!gl) return 'Unknown'; const ext=gl.getExtension('WEBGL_debug_renderer_info'); if(ext){ return gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)||'Unknown'; } return 'Unknown'; }catch(e){ return 'Unknown'; } }
+  async function measureRefresh(){ return measureRefreshStable(); }
+  function cleanGPU(raw){ try{ const s=(raw||'').toString(); const m1=s.match(/Mali-G\d+[A-Z]*/i); if(m1) return 'Mali-'+m1[0].replace(/Mali-/i,'').replace(/Mali/i,''); const m2=s.match(/Adreno\s*\d+[A-Z]*/i); if(m2) return m2[0].replace(/\s+/g,' '); const m3=s.match(/PowerVR\s*[A-Z0-9\-]+/i); if(m3) return m3[0]; const m4=s.match(/Mali-[A-Za-z0-9\-]+/i); if(m4) return m4[0]; if(s.includes('ANGLE')){ const inner=s.replace(/ANGLE\s*\(/i,'').replace(/\)\s*$/,'').split(',')[1]||s; return inner.trim().slice(0,22); } return s.slice(0,22)||'Unknown'; }catch(e){ return 'Unknown'; } }
+  function estimateScreen(){ const w=window.innerWidth; let est=6.6, label='Normal (~6.6")'; if(w>=430){ est=6.8; label='Large (~6.8")'; } else if(w>=400){ est=6.7; label='Large (~6.7")'; } else if(w>=380){ est=6.6; label='Normal (~6.6")'; } else if(w>=360){ est=6.6; label='Normal (~6.6")'; } else if(w>=340){ est=6.5; label='Normal (~6.5")'; } else { est=6.4; label='Small (~6.4")'; } return {est, label}; }
+  async function measureRefreshStable(){
+    // Phone uses ADAPTIVE refresh - it switches 60 <-> 90 <-> 120 to save battery. One quick sample lies.
+    // So we measure 3 times while forcing animation, and take the HIGHEST stable value - that's what Free Fire uses when gaming.
+    const results=[];
+    for(let round=0; round<3; round++){
+      const fps=await new Promise((res)=>{
+        let frames=0; const start=performance.now();
+        // Force a moving pixel so the phone wakes up to high refresh
+        const probe=document.createElement('div'); probe.style.cssText='position:fixed;left:-9999px;width:10px;height:10px;background:#00FF88'; document.body.appendChild(probe);
+        let x=0;
+        function tick(){ frames++; x=(x+1)%20; probe.style.transform='translateX('+x+'px)'; const el=performance.now()-start; if(el<900){ requestAnimationFrame(tick); } else { try{ probe.remove(); }catch(e){} res(Math.round(frames/(el/1000))); } }
+        requestAnimationFrame(tick);
+      });
+      results.push(fps);
+      await new Promise(r=>setTimeout(r, 200));
+    }
+    const max=Math.max(...results), min=Math.min(...results);
+    const snap = max>=105?120: max>=75?90:60;
+    return {raw:max, min:min, max:max, all:results, snapped:snap, isAdaptive: (snap!== (min>=105?120: min>=75?90:60))};
+  }
+  function getGPU(){ try{ const c=document.createElement('canvas'); const gl=c.getContext('webgl')||c.getContext('experimental-webgl'); if(!gl) return 'Unknown'; const ext=gl.getExtension('WEBGL_debug_renderer_info'); if(ext){ const raw=gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)||'Unknown'; return cleanGPU(raw); } return 'Unknown'; }catch(e){ return 'Unknown'; } }
   function guessModelFromUA(ua){ try{ const pats=[/(SM-[A-Z0-9]+)/i, /(TECNO [A-Z0-9\- ]+)/i, /(Infinix [A-Z0-9\- ]+)/i, /(Redmi [A-Za-z0-9 ]+)/i, /(POCO [A-Z0-9 ]+)/i, /(itel [A-Z0-9 ]+)/i, /(Galaxy [A-Za-z0-9 ]+)/i, /(Pixel [0-9a-zA-Z ]+)/i]; for(const p of pats){ const f=ua.match(p); if(f) return f[1].trim(); } if(/Android/i.test(ua)) return 'Android Phone (model hidden by browser)'; return 'Phone (model hidden by browser)'; }catch(e){ return 'Android Phone'; } }
   
+  
+  // --- REAL SCAN: only measured values, no fake model/inches ---
+  window.hefgeRealScan = window.hefgeRealScan || null;
+  window.hefgeDragTest = window.hefgeDragTest || null;
+  window.hefgeConfirmedScreen = 6.6;
+  window.hefgeConfirmedScreenLabel = 'Normal (~6.6")';
   async function runAutoScan(){
     const overlay=document.getElementById('scanOverlay');
     const term=document.getElementById('scanTerminal');
@@ -51,69 +79,98 @@ function initCustomize(){
     const btn=document.getElementById('scanBtn');
     const resBox=document.getElementById('scanResult');
     const again=document.getElementById('scanAgainBtn');
-    if(btn){ btn.textContent='SCANNING…'; btn.disabled=true; }
+    if(btn){ btn.textContent='MEASURING…'; btn.disabled=true; }
     if(overlay) overlay.style.display='flex';
     if(term) term.innerHTML='';
-    function logLine(t, cls){
-      if(!term) return;
-      const d=document.createElement('div');
-      d.className='scan-line '+(cls||'');
-      d.textContent='▸ '+t;
-      term.appendChild(d);
-      term.scrollTop=term.scrollHeight;
-    }
-    function setProg(p, m){
-      if(bar) bar.style.width=p+'%';
-      if(pct) pct.textContent=p+'%';
-      if(msg) msg.textContent=m||'';
-    }
-    const steps=[
-      [8,'CONNECTING TO DEVICE…'],
-      [22,'READING SCREEN SIZE + PIXEL RATIO…'],
-      [38,'MEASURING REFRESH RATE LIVE…'],
-      [54,'READING RAM + CPU CORES…'],
-      [70,'READING GPU RENDERER…'],
-      [84,'CHECKING TOUCH POINTS…'],
-      [96,'CALCULATING PHONE TIER…'],
-      [100,'SCAN COMPLETE — GENERATING FREE SENSITIVITY…']
-    ];
-    let si=0;
-    const progTimer=setInterval(()=>{
-      if(si<steps.length){ setProg(steps[si][0], steps[si][1]); logLine(steps[si][1]); si++; }
-    }, 420);
+    function logLine(t){ if(!term) return; const d=document.createElement('div'); d.className='scan-line'; d.textContent='▸ '+t; term.appendChild(d); term.scrollTop=term.scrollHeight; }
+    function setProg(p,m){ if(bar) bar.style.width=p+'%'; if(pct) pct.textContent=p+'%'; if(msg) msg.textContent=m||''; }
+    function setLive(id,v){ const el=document.getElementById(id); if(el) el.textContent=v; }
     try{
-      const w=window.innerWidth, h=window.innerHeight; const dpr=window.devicePixelRatio||1;
-      const measuredFps=await measureRefresh();
-      const refreshMeasured = measuredFps>=105?120: measuredFps>=75?90:60;
-      const physW=w*dpr, physH=h*dpr; const diagPx=Math.sqrt(physW*physW+physH*physH); const estInch=Math.max(5.5, Math.min(7.5, Math.round((diagPx/420)*10)/10));
-      const ram=navigator.deviceMemory||null; const cores=navigator.hardwareConcurrency||null; const gpu=getGPU(); const touchPts=navigator.maxTouchPoints||0; const conn=navigator.connection?(navigator.connection.effectiveType||''):''; const ua=navigator.userAgent||''; const modelGuess=guessModelFromUA(ua);
-      // live values in overlay
-      const setLive=(id,v)=>{ const el=document.getElementById(id); if(el) el.textContent=v; };
-      setLive('scanLiveScreen', estInch+'\"'); setLive('scanLiveRefresh', refreshMeasured+' Hz'); setLive('scanLiveRam', ram?ram+' GB':'HIDDEN'); setLive('scanLiveCpu', cores?cores+' cores':'?'); setLive('scanLiveGpu', (gpu||'Unknown').slice(0,18)); setLive('scanLiveTouch', touchPts+' pts');
+      setProg(5,'READING GPU VIA WEBGL…'); logLine('READING GPU VIA WEBGL…');
+      const gpu=getGPU(); setLive('scanLiveGpu', gpu); logLine('GPU = '+gpu);
+      await new Promise(r=>setTimeout(r, 400));
+      setProg(20,'READING RAM + CPU…'); logLine('READING RAM BUCKET + CPU CORES…');
+      const ram=navigator.deviceMemory||null; const cores=navigator.hardwareConcurrency||null;
+      setLive('scanLiveRam', ram?ram+' GB (bucket)':'Browser hides RAM'); setLive('scanLiveCpu', cores?cores+' cores':'Unknown'); logLine('RAM BUCKET = '+(ram||'hidden')+' | CPU = '+(cores||'unknown'));
+      await new Promise(r=>setTimeout(r, 300));
+      const w=window.innerWidth, h=window.innerHeight; const dpr=window.devicePixelRatio||1; const touchPts=navigator.maxTouchPoints||0;
+      setLive('scanLiveScreen', w+' x '+h+' px'); setLive('scanLiveTouch', 'DPR '+dpr+' • Touch '+touchPts); logLine('SCREEN PIXELS = '+w+'x'+h+' | DPR = '+dpr);
+      // Refresh 3 times, live
+      setProg(35,'MEASURING REFRESH 1/3…'); logLine('MEASURING REFRESH 1/3…');
+      const r1=await measureOneRefresh(); setLive('scanLiveRefresh', r1+' fps'); logLine('REFRESH 1 = '+r1+' fps');
+      setProg(55,'MEASURING REFRESH 2/3…'); logLine('MEASURING REFRESH 2/3…');
+      const r2=await measureOneRefresh(); const el2=document.getElementById('scanLiveRefresh2'); if(el2) el2.textContent=r2+' fps'; logLine('REFRESH 2 = '+r2+' fps');
+      setProg(75,'MEASURING REFRESH 3/3…'); logLine('MEASURING REFRESH 3/3…');
+      const r3=await measureOneRefresh(); const el3=document.getElementById('scanLiveRefresh3'); if(el3) el3.textContent=r3+' fps'; logLine('REFRESH 3 = '+r3+' fps');
+      const maxR=Math.max(r1,r2,r3), minR=Math.min(r1,r2,r3);
+      const refreshMeasured = maxR>=105?120: maxR>=75?90:60;
+      const refreshLabel = (minR!==maxR) ? refreshMeasured+' Hz (Adaptive '+ (minR>=105?120:minR>=75?90:60) +'-'+refreshMeasured+' Hz, measured '+r1+', '+r2+', '+r3+' fps)' : refreshMeasured+' Hz (measured '+r1+', '+r2+', '+r3+' fps)';
       let tier=3, speedLabel='Medium'; if((ram||0)>=8 && (cores||0)>=8 && refreshMeasured>=90){ tier=5; speedLabel='Fast — High-end'; } else if((ram||0)>=6 && (cores||0)>=8){ tier=4; speedLabel='Fast — Mid-high'; } else if((ram||0)>=4){ tier=3; speedLabel='Medium'; } else { tier=2; speedLabel='Slow — Low RAM'; }
-      scannedPhone={ model_guess:modelGuess, screen_estimated:estInch, screen_inch:estInch, refresh_measured:refreshMeasured, refresh:refreshMeasured, ram_gb:ram, ram:ram, cpu_cores:cores, gpu:gpu, touch_points:touchPts, dpr:dpr, css_w:w, css_h:h, connection:conn, tier:tier, phone_tier:tier, speed_label:speedLabel, scanned_at:new Date().toISOString() };
-      window.hefgeScan=scannedPhone;
+      window.hefgeRealScan={ refresh_measured:refreshMeasured, refresh_raw:[r1,r2,r3], refresh_label:refreshLabel, gpu:gpu, ram_gb:ram, ram:ram, cpu_cores:cores, css_w:w, css_h:h, dpr:dpr, touch_points:touchPts, tier:tier, phone_tier:tier, speed_label:speedLabel, scanned_at:new Date().toISOString() };
+      window.hefgeScan=window.hefgeRealScan;
+      scannedPhone=window.hefgeRealScan;
       const set=(id,v)=>{ const el=document.getElementById(id); if(el) el.value=v; };
-      set('screenInch', estInch); if(ram) set('ram', ram); set('refresh', refreshMeasured); set('manu','Scanned'); set('model', modelGuess);
-      // wait for animation to finish
-      await new Promise(r=>setTimeout(r, 3600));
-      clearInterval(progTimer); setProg(100,'SCAN COMPLETE');
+      if(ram) set('ram', ram); set('refresh', refreshMeasured); set('screenInch', window.hefgeConfirmedScreen);
+      setProg(100,'REAL SCAN DONE — NOW CONFIRM + DRAG TEST'); logLine('REAL SCAN DONE. Now confirm model + screen, do drag test.');
+      await new Promise(r=>setTimeout(r, 600));
       if(overlay) overlay.style.display='none';
-      if(resBox){ resBox.style.display='block'; resBox.innerHTML=`<div style="border:1px solid #1E7A4A;border-radius:10px;padding:12px;background:#04120B"><span class="badge green">✓ SCAN DONE • REAL MEASURED VALUES</span><h3 style="margin:8px 0 4px">${esc(modelGuess)}</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px">${[['SCREEN (EST.)', estInch+'\\"'],['REFRESH (MEASURED)', refreshMeasured+' Hz'],['RAM', ram? ram+' GB':'Not shared by browser'],['CPU CORES', cores||'Unknown'],['GPU', esc(gpu)],['TOUCH POINTS', touchPts],['PIXEL RATIO', dpr],['SPEED', speedLabel]].map(([k,v])=>`<div style="background:#071A12;padding:8px;border-radius:8px"><div class="muted small" style="font-size:11px">${k}</div><b>${v}</b></div>`).join('')}</div><p class="muted small" style="margin:10px 0 0">Screen is estimated from pixels + pixel ratio. Refresh is measured live. Model is guessed — browser hides exact model. Now your FREE sensitivity is below.</p></div>`; }
+      // Show results: MEASURED vs CONFIRM
+      if(resBox){ resBox.style.display='block'; resBox.innerHTML=`<div style="border:1px solid #00FF88;border-radius:10px;padding:12px;background:#04120B"><span class="badge green">✓ REAL SCAN DONE — ONLY WHAT BROWSER CAN SEE</span><h3 style="margin:8px 0 4px">MEASURED VALUES (not guessed)</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px">${[['REFRESH — 3 MEASUREMENTS', refreshLabel],['GPU (WEBGL)', gpu],['RAM (BROWSER BUCKET)', ram? ram+' GB':'Browser hides RAM'],['CPU CORES', cores||'Unknown'],['SCREEN PIXELS (REAL)', w+' x '+h+' px'],['PIXEL RATIO', dpr],['TOUCH POINTS', touchPts],['SPEED TIER', speedLabel]].map(([k,v])=>`<div style="background:#071A12;padding:8px;border-radius:8px"><div class="muted small" style="font-size:11px">${k}</div><b>${v}</b></div>`).join('')}</div><div style="margin-top:12px;background:#0A0A02;border:1px solid #FFC107;border-radius:8px;padding:10px"><b style="color:#FFC107">⚠ NOT MEASURED — YOU CONFIRM BELOW:</b><p class="muted small" style="margin:4px 0 0">Exact model + exact screen inches are hidden by the browser. We do NOT invent them. Type your model + tap your screen size below. That + your drag test is what makes it real.</p></div></div>`; }
       if(again) again.style.display='inline-block';
-      if(btn){ btn.textContent='SCAN DONE ✓ — SCAN AGAIN IF YOU WANT'; btn.disabled=false; }
-      if(card){ card.style.display='block'; card.innerHTML=`<div><span class="badge green">AUTO-SCAN • REAL PHONE DATA</span><h3 style="margin:8px 0 4px">${esc(modelGuess)}</h3><p class="muted" style="margin:0">${estInch}\\" estimated • ${refreshMeasured}Hz measured • ${ram? ram+'GB RAM':'RAM hidden'} • ${cores||'?'} cores • ${esc(gpu)}</p></div>`; }
-      // AUTO-GENERATE FREE - no extra tap needed
-      const prev=document.getElementById('previewBtn');
-      if(prev){ prev.textContent='GENERATING YOUR FREE SENSITIVITY…'; }
-      setTimeout(()=>{ if(prev) prev.click(); }, 300);
+      if(btn){ btn.textContent='REAL SCAN DONE ✓ — SCAN AGAIN'; btn.disabled=false; }
+      // Show next steps
+      const cp=document.getElementById('confirmPanel'); if(cp) cp.style.display='block';
+      const dp=document.getElementById('dragTestPanel'); if(dp) dp.style.display='block';
+      const gp=document.getElementById('generatePanel'); if(gp) gp.style.display='block';
+      if(card){ card.style.display='block'; card.innerHTML=`<div><span class="badge green">REAL SCAN • MEASURED</span><h3 style="margin:8px 0 4px">${gpu} • ${refreshMeasured}Hz</h3><p class="muted" style="margin:0">${w}x${h} px • ${ram? ram+'GB':'RAM hidden'} • ${cores||'?'} cores</p></div>`; }
+      document.getElementById('confirmPanel')?.scrollIntoView({behavior:'smooth'});
     }catch(e){
-      clearInterval(progTimer);
       if(overlay) overlay.style.display='none';
-      if(resBox){ resBox.style.display='block'; resBox.innerHTML=`<p class="muted">Scan failed (${esc(e.message)}). Use manual phone list below — it still works.</p>`; }
-      if(btn){ btn.textContent='SCAN MY PHONE NOW'; btn.disabled=false; }
+      if(resBox){ resBox.style.display='block'; resBox.innerHTML=`<p class="muted">Real scan failed (${esc(e.message)}). Use manual list below — it still works.</p>`; }
+      if(btn){ btn.textContent='START REAL SCAN'; btn.disabled=false; }
     }
   }
+  function measureOneRefresh(){ return new Promise((res)=>{ let frames=0; const start=performance.now(); const probe=document.createElement('div'); probe.style.cssText='position:fixed;left:-9999px;width:10px;height:10px;background:#00FF88'; document.body.appendChild(probe); let x=0; function tick(){ frames++; x=(x+1)%20; probe.style.transform='translateX('+x+'px)'; const el=performance.now()-start; if(el<900){ requestAnimationFrame(tick); } else { try{ probe.remove(); }catch(e){} res(Math.round(frames/(el/1000))); } } requestAnimationFrame(tick); }); }
+  // --- REAL DRAG TEST ---
+  window.hefgeStartDragTest = function(){
+    const area=document.getElementById('dragTestArea'); const dot=document.getElementById('dragDot'); const target=document.getElementById('dragTarget'); const status=document.getElementById('dragTestStatus');
+    if(!area||!dot||!target) return;
+    let trial=0; const trials=[]; let startTime=0; let startX=0, startY=0, targetX=0, targetY=0; let dragging=false;
+    function placeTarget(){
+      const aw=area.clientWidth, ah=area.clientHeight;
+      targetX=20+Math.random()*(aw-80); targetY=20+Math.random()*(ah-80);
+      target.style.left=targetX+'px'; target.style.top=targetY+'px';
+      // Dot starts opposite corner
+      const sx= targetX>aw/2? 20: aw-70; const sy= targetY>ah/2? 20: ah-70;
+      dot.style.left=sx+'px'; dot.style.top=sy+'px'; startX=sx; startY=sy;
+      if(status) status.textContent='Trial '+(trial+1)+' / 3 — Drag GREEN dot to YELLOW target, fast but accurate.';
+    }
+    function onDown(e){ dragging=true; startTime=performance.now(); dot.style.cursor='grabbing'; e.preventDefault(); }
+    function onMove(e){
+      if(!dragging) return; const rect=area.getBoundingClientRect(); const t=e.touches?e.touches[0]:e; let x=t.clientX-rect.left-22, y=t.clientY-rect.top-22; x=Math.max(0,Math.min(area.clientWidth-44,x)); y=Math.max(0,Math.min(area.clientHeight-44,y)); dot.style.left=x+'px'; dot.style.top=y+'px';
+      const dx=x-targetX, dy=y-targetY; const dist=Math.sqrt(dx*dx+dy*dy);
+      if(dist<24){ // hit
+        dragging=false; const timeMs=performance.now()-startTime; const idealDist=Math.sqrt(Math.pow(targetX-startX,2)+Math.pow(targetY-startY,2)); const speed=idealDist/Math.max(1,timeMs)*1000;
+        trials.push({timeMs:Math.round(timeMs), speed:Math.round(speed), dist:Math.round(idealDist)});
+        trial++; if(trial<3){ placeTarget(); } else { finish(); }
+      }
+    }
+    function onUp(){ dragging=false; }
+    function finish(){
+      dot.removeEventListener('pointerdown', onDown); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp);
+      dot.removeEventListener('touchstart', onDown); window.removeEventListener('touchmove', onMove); window.removeEventListener('touchend', onUp);
+      const avgTime=Math.round(trials.reduce((a,b)=>a+b.timeMs,0)/trials.length); const avgSpeed=Math.round(trials.reduce((a,b)=>a+b.speed,0)/trials.length);
+      let control='balanced'; if(avgTime<450) control='fast'; else if(avgTime>900) control='controlled';
+      window.hefgeDragTest={trials, avgTime, avgSpeed, control, done:true};
+      const resBox=document.getElementById('dragTestResult'); if(resBox){ resBox.style.display='block'; resBox.innerHTML=`<div style="border:1px solid #00FF88;border-radius:10px;padding:12px;background:#04120B"><span class="badge green">✓ DRAG TEST DONE — REAL YOUR FINGER</span><p style="margin:8px 0 0">3 tries: ${trials.map(t=>t.timeMs+'ms').join(' • ')} — Avg <b>${avgTime}ms</b>, Speed <b>${avgSpeed} px/s</b>, Control: <b>${control.toUpperCase()}</b></p><p class="muted small" style="margin:6px 0 0">${control==='fast'?'You drag fast — we will lower sensitivity a bit so you don\'t overshoot.':control==='controlled'?'You drag slow/steady — we will raise sensitivity a bit so you don\'t drag too far.':'Balanced drag — standard calibration.'}</p></div>`; }
+      if(status) status.textContent='Drag test done — '+avgTime+'ms avg. Now tap GENERATE.';
+      const gp=document.getElementById('generatePanel'); if(gp) gp.style.display='block';
+    }
+    // Wire events
+    dot.addEventListener('pointerdown', onDown); window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp);
+    dot.addEventListener('touchstart', onDown, {passive:false}); window.addEventListener('touchmove', onMove, {passive:false}); window.addEventListener('touchend', onUp);
+    trial=0; placeTarget();
+  };
 const scanBtn=document.getElementById('scanBtn'); if(scanBtn) scanBtn.onclick=runAutoScan;
   const scanAgainBtn=document.getElementById('scanAgainBtn'); if(scanAgainBtn) scanAgainBtn.onclick=runAutoScan;
 
@@ -157,7 +214,7 @@ const scanBtn=document.getElementById('scanBtn'); if(scanBtn) scanBtn.onclick=ru
     return {
       manufacturer:brand, brand, model,
       phone_id:p?.id||'', phone_label: p? p.brand+' '+p.model : (brand+' '+model),
-      screen_inch: (document.getElementById('screenSize')?.value==='small'?6.2: document.getElementById('screenSize')?.value==='large'?6.9: document.getElementById('screenSize')?.value==='normal'?6.6: (p? p.screen : 6.6)),
+      screen_inch: (window.hefgeConfirmedScreen||6.6),
       screen: p? p.screen : (parseFloat(document.getElementById('screenInch')?.value||6.6)||6.6),
       refresh_rate: p? p.refresh : (parseInt(document.getElementById('refresh')?.value||60)||60),
       refresh: p? p.refresh : (parseInt(document.getElementById('refresh')?.value||60)||60),
@@ -179,7 +236,7 @@ const scanBtn=document.getElementById('scanBtn'); if(scanBtn) scanBtn.onclick=ru
       fingers: (document.getElementById('grip')?.value||'claw4').includes('5')?5:(document.getElementById('grip')?.value||'').includes('4')?4:(document.getElementById('grip')?.value||'').includes('3')?3:2,
       play_style: document.getElementById('style')?.value||'balanced', style: document.getElementById('style')?.value||'balanced',
       weapon_category: document.getElementById('weapon')?.value||'all', weapon: document.getElementById('weapon')?.value||'all',
-      drag_preference: document.getElementById('drag')?.value||'balanced', drag: document.getElementById('drag')?.value||'balanced',
+      drag_preference: (window.hefgeDragTest&&window.hefgeDragTest.control)||document.getElementById('drag')?.value||'balanced', drag: (window.hefgeDragTest&&window.hefgeDragTest.control)||document.getElementById('drag')?.value||'balanced', drag_test: window.hefgeDragTest||null, real_scan: window.hefgeRealScan||null,
       dpi: document.getElementById('dpi')?.value||400, fire_button_size: document.getElementById('fire')?.value||50, fire: document.getElementById('fire')?.value||50
     };
   }
@@ -188,7 +245,29 @@ const scanBtn=document.getElementById('scanBtn'); if(scanBtn) scanBtn.onclick=ru
     const rows=[['GENERAL',freeR.general],['RED DOT',freeR.red_dot],['2X SCOPE',freeR.scope_2x],['4X SCOPE',freeR.scope_4x],['SNIPER',freeR.sniper],['FREE LOOK',freeR.free_look]];
     return `<div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><span class="badge">FREE PREVIEW • GENERIC</span><h3 style="margin:8px 0 2px">YOUR FREE SENSITIVITY</h3><p class="muted small" style="margin:0">${esc(c.phone_label||'Phone not selected')} • ${esc(c.phone_speed||'normal')} • ${esc(c.screen_size_label||'auto')} • ${esc(c.grip)} • ${esc(c.play_style)}</p></div><span style="font-size:12px;color:var(--muted)">DPI ${freeR.dpi_recommended} • Fire ${freeR.fire_button_size}%</span></div><div style="margin-top:14px;display:grid;gap:0">${rows.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:11px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span style="font-size:20px;font-weight:900">${r[1]}</span></div>`).join('')}</div><p class="muted small" style="margin-top:12px">Free preview. Test in Training Ground.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-outline" id="dlFreeBtn">DOWNLOAD FREE PREVIEW (.txt)</button></div></div><div class="panel" style="margin-top:12px"><div><span class="badge">STANDARD (BASIC) • ₦500 • LOCKED 🔒</span><h3 style="margin:8px 0 2px">STANDARD — ₦500</h3><p class="muted small" style="margin:0">Full settings after payment.</p></div><div style="margin-top:12px;display:grid;gap:0;opacity:.45;filter:blur(3px);user-select:none">${rows.map(r=>`<div style="display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span>•••</span></div>`).join('')}</div><button class="btn full" style="margin-top:12px" onclick="window.hefgeUnlock('prod_basic')">PAY — STANDARD ₦500 →</button></div><div class="panel" style="margin-top:12px"><div><span class="badge">PRO • ₦1,000 • LOCKED 🔒</span><h3 style="margin:8px 0 2px">PRO — ₦1,000</h3><p class="muted small" style="margin:0">Full settings after payment.</p></div><div style="margin-top:12px;display:grid;gap:0;opacity:.45;filter:blur(3px);user-select:none">${rows.map(r=>`<div style="display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span>•••</span></div>`).join('')}</div><button class="btn full" style="margin-top:12px" onclick="window.hefgeUnlock('prod_pro')">PAY — PRO ₦1,000 →</button></div><p class="muted small" style="margin-top:10px">Pay once. Full settings in My Account after payment.</p>`;
   }
-  window.hefgeDownload = function(settings, tierLabel){
+  
+  // Wrap free render to add HOW WE CALCULATED - transparency
+  const _origRenderFreeOnly = renderFreeOnly;
+  renderFreeOnly = function(freeR){
+    const baseHtml = _origRenderFreeOnly(freeR);
+    const rs = window.hefgeRealScan||{};
+    const dt = window.hefgeDragTest||null;
+    const modelVal = (document.getElementById('manu')?.value||'Not typed').trim()||'Not typed';
+    const breakdown = `<div class="panel" style="margin-top:12px;background:#04070F;border-color:#00FF88"><h3 style="margin:0">HOW WE CALCULATED — NO FAKE</h3><p class="muted small">Every number below is from your real scan + your confirm + your drag test. Nothing invented.</p><div style="margin-top:10px;display:grid;gap:6px">
+    <div>• <b>Base Anchor:</b> 182 -10 (HEFGE Anchor v4)</div>
+    <div>• <b>Refresh (measured):</b> ${rs.refresh_raw? rs.refresh_raw.join(', ')+' fps → '+rs.refresh_measured+' Hz' : 'Not scanned yet'}</div>
+    <div>• <b>GPU (WebGL, real):</b> ${rs.gpu||'Not scanned'}</div>
+    <div>• <b>RAM bucket (real):</b> ${rs.ram_gb? rs.ram_gb+' GB' : 'Hidden by browser'} • <b>CPU:</b> ${rs.cpu_cores? rs.cpu_cores+' cores' : 'Unknown'}</div>
+    <div>• <b>Screen pixels (real):</b> ${rs.css_w? rs.css_w+' x '+rs.css_h+' px, DPR '+rs.dpr : 'Not scanned'}</div>
+    <div>• <b>Your model (you typed):</b> ${modelVal}</div>
+    <div>• <b>Your screen (you confirmed):</b> ${window.hefgeConfirmedScreenLabel||'Normal (~6.6")'} — ${window.hefgeConfirmedScreen||6.6}"</div>
+    <div>• <b>Your drag test:</b> ${dt? 'Avg '+dt.avgTime+'ms, Speed '+dt.avgSpeed+' px/s, Control '+dt.control : 'Skipped — used Balanced'}</div>
+    <div>• <b>Grip:</b> ${document.getElementById('grip')?.value||'claw4'} • <b>Style:</b> ${document.getElementById('style')?.value||'balanced'}</div>
+    </div>${(freeR.explanations&&freeR.explanations.length)? `<div style="margin-top:12px"><b>ENGINE SAID:</b><ul style="margin:6px 0 0;padding-left:18px" class="muted small">${freeR.explanations.map(e=>`<li>${e}</li>`).join('')}</ul></div>` : ''}<p class="muted small" style="margin-top:10px">If any input above is wrong, fix it (re-scan, re-type model, re-tap screen size, re-do drag test) and tap GENERATE again — numbers will change because they come from inputs, not from a fixed fake table.</p></div>`;
+    return baseHtml + breakdown;
+  };
+
+window.hefgeDownload = function(settings, tierLabel){
     const c=collect();
     const txt = `HEFGE SENSITIVITY LAB - ${tierLabel} PROFILE - ENGINE v4.0\n${tierLabel.includes('FREE')?'*** FREE PREVIEW - GENERIC, NOT CALIBRATED - PAY TO UNLOCK STANDARD/PRO ***\n':''}==========================================\nPhone: ${c.phone_label||'Not selected'}\nScreen: ${c.screen_inch}" - Refresh ${c.refresh_rate}Hz - Touch ${c.touch_sampling}Hz - RAM ${c.ram_gb}GB\nFrame Rate: ${c.frame_rate} FPS - Graphics: ${c.graphics} - Condition: ${c.phone_condition}\nGrip: ${c.grip} - Play Style: ${c.play_style} - Weapon: ${c.weapon_category} - Drag: ${c.drag_preference} - Gyro: ${c.gyro}\n\nFULL SETTINGS (0-200)\nGeneral: ${settings.general}\nRed Dot: ${settings.red_dot}\n2X Scope: ${settings.scope_2x}\n4X Scope: ${settings.scope_4x}\nSniper Scope: ${settings.sniper}\nFree Look: ${settings.free_look}\n\nDPI: ${settings.dpi_recommended}\nGyro Sensitivity: ${settings.gyro_sensitivity||0} (${settings.gyro_enabled?'ON':'OFF'})\nFire Button Size: ${settings.fire_button_size}%\nHUD: ${settings.hud_recommendation}\n\nWHY THESE NUMBERS\n${(settings.explanations||[]).join('\n')}\n\nHOW TO APPLY IN FREE FIRE\n1. Open Free Fire > Settings (gear) > Sensitivity - type each number above.\n2. Settings > DPI / Display - set DPI to ${settings.dpi_recommended} (in phone Developer Options or game settings).\n3. Settings > Controls > Custom HUD - set Fire Button to ${settings.fire_button_size}%.\n4. Go to Training Ground - drag up slowly. If it goes past head, -5 General. If it stops below head, +5 General.\n5. Do NOT change DPI and in-game at same time.\n\nHEFGE SENSITIVITY LAB - Precision. Performance. Control.\nhttps://freefiresensitivity.hefge.cloud/\nSensitivity improves control. It does not guarantee headshots.\n`;
     const blob=new Blob([txt],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`HEFGE-${tierLabel}-${(c.phone_label||'profile').replace(/[^A-Za-z0-9]+/g,'-')}.txt`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
@@ -372,4 +451,69 @@ document.addEventListener('DOMContentLoaded', ()=>{
       }
     };
   });
+});
+
+// --- Scan correction: user can fix screen size if estimate looks wrong ---
+document.addEventListener('click', (e)=>{
+  const b=e.target.closest('[data-fix-screen]');
+  if(!b) return;
+  const size=parseFloat(b.getAttribute('data-fix-screen'));
+  const label=b.getAttribute('data-fix-label')||('~'+size+'"');
+  if(window.hefgeScan){ window.hefgeScan.screen_estimated=size; window.hefgeScan.screen_inch=size; }
+  const si=document.getElementById('screenInch'); if(si) si.value=size;
+  const scr=document.querySelector('[data-scan-screen-val]');
+  if(scr) scr.textContent=label+' — CORRECTED';
+  const btn=document.getElementById('previewBtn'); if(btn) btn.click();
+});
+
+// --- Real Scan handlers ---
+document.addEventListener('click', (e)=>{
+  const sb=e.target.closest('.screen-confirm-btn');
+  if(sb){
+    const v=parseFloat(sb.getAttribute('data-screen')); const lbl=sb.getAttribute('data-label');
+    window.hefgeConfirmedScreen=v; window.hefgeConfirmedScreenLabel=lbl;
+    const si=document.getElementById('screenInch'); if(si) si.value=v;
+    const msg=document.getElementById('screenConfirmMsg'); if(msg) msg.innerHTML='Current: <b style="color:#fff">'+lbl+' — you confirmed</b> — change it if your phone is smaller / bigger.';
+    document.querySelectorAll('.screen-confirm-btn').forEach(b=>b.classList.add('btn-outline'));
+    sb.classList.remove('btn-outline');
+  }
+  const pb=e.target.closest('#showPhoneListBtn');
+  if(pb){ const w=document.getElementById('phoneListWrap'); if(w) w.style.display=w.style.display==='none'?'block':'none'; }
+});
+document.addEventListener('DOMContentLoaded', ()=>{
+  const st=document.getElementById('startDragTestBtn'); if(st) st.onclick=()=>window.hefgeStartDragTest();
+  const sk=document.getElementById('skipDragTestBtn'); if(sk) sk.onclick=()=>{ window.hefgeDragTest=null; const r=document.getElementById('dragTestResult'); if(r){ r.style.display='block'; r.innerHTML='<p class="muted">Skipped drag test — using Balanced. For a real calibration, do the drag test.</p>'; } const s=document.getElementById('dragTestStatus'); if(s) s.textContent='Skipped — using Balanced.'; };
+  // Manual phone list wiring for new IDs
+  const bs2=document.getElementById('brandSelect2'); const ms2=document.getElementById('modelSelect2');
+  if(bs2 && typeof fillModels!=='undefined'){ /* fillModels uses old IDs, so copy options */ }
+});
+
+// --- Wire new phone list (brandSelect2/modelSelect2) ---
+document.addEventListener('DOMContentLoaded', ()=>{
+  const bs2=document.getElementById('brandSelect2'); const ms2=document.getElementById('modelSelect2'); const search2=document.getElementById('phoneSearch2');
+  const map=window.HEFGE_PHONE_MAP||{};
+  function brands(){ const s=new Set(); Object.values(map).forEach(p=>s.add(p.brand)); return [...s].sort(); }
+  function fillBrands(){ if(!bs2) return; bs2.innerHTML='<option value="">Select brand…</option>'+brands().map(b=>`<option value="${b}">${b}</option>`).join(''); }
+  function fillModels2(brand, q){
+    if(!ms2) return; let list=Object.entries(map).filter(([k,p])=> (!brand||p.brand===brand) && (!q|| (p.brand+' '+p.model).toLowerCase().includes(q.toLowerCase())) );
+    ms2.innerHTML='<option value="">Select model…</option>'+list.slice(0,100).map(([k,p])=>`<option value="${k}">${p.brand} ${p.model}</option>`).join('');
+  }
+  fillBrands();
+  if(bs2) bs2.onchange=()=>fillModels2(bs2.value,'');
+  if(search2) search2.oninput=()=>fillModels2('', search2.value);
+  const useBtn=document.getElementById('useManualPhoneBtn');
+  if(useBtn) useBtn.onclick=()=>{
+    const k=ms2?.value; const p=map[k]; if(!p){ alert('Pick a model first'); return; }
+    const manu=document.getElementById('manu'); if(manu) manu.value=p.brand+' '+p.model;
+    const mdl=document.getElementById('model'); if(mdl) mdl.value=p.model;
+    const ramEl=document.getElementById('ram'); if(ramEl) ramEl.value=p.ram;
+    const rf=document.getElementById('refresh'); if(rf) rf.value=p.refresh;
+    const sc=document.getElementById('screenInch'); if(sc) sc.value=p.screen;
+    // Also set confirmed screen from DB
+    window.hefgeConfirmedScreen=p.screen; window.hefgeConfirmedScreenLabel=(p.screen>=6.8?'Large (~'+p.screen+'")':p.screen<=6.4?'Small (~'+p.screen+'")':'Normal (~'+p.screen+'")');
+    const msg=document.getElementById('screenConfirmMsg'); if(msg) msg.innerHTML='Current: <b style="color:#fff">'+window.hefgeConfirmedScreenLabel+' — from phone list</b>';
+    alert('Using '+p.brand+' '+p.model+' — now do drag test + generate.');
+  };
+  // Manu typing -> keep model in sync
+  const manuEl=document.getElementById('manu'); if(manuEl) manuEl.oninput=()=>{ const mdl=document.getElementById('model'); if(mdl) mdl.value=manuEl.value; };
 });

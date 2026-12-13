@@ -92,3 +92,6 @@ input,select{width:100%;padding:12px;background:#050B18;border:1px solid var(--l
 .scan-progress-row{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font-family:ui-monospace,monospace;font-size:12px;letter-spacing:.06em}
 .scan-progress-row #scanProgressPct{color:#fff;font-weight:900;font-size:15px}
 @media(prefers-reduced-motion:reduce){.scan-radar,.scan-beam,.scan-live i{animation:none}}
+
+/* Real scan honesty */
+.screen-confirm-btn{padding:10px 14px}
