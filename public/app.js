@@ -1,4 +1,8 @@
 
+// LOADER SAFETY v8: never let loader trap the app - force hide after 2.5s no matter what
+setTimeout(function(){ try{ var l=document.getElementById('hefgeLoader'); if(l && !l.classList.contains('done')){ l.classList.add('hide'); setTimeout(function(){ l.classList.add('done'); }, 400); } }catch(e){} }, 2500);
+
+
 // API FIX v6: In the APK, origin is https://localhost - /api/* would hit localhost and fail.
 // In the app, send API calls to the real Cloudflare Worker. On the website, keep relative.
 const HEFGE_API_BASE = (function(){ try{
@@ -17,9 +21,15 @@ function hefgeApiUrl(p){ return (typeof p==='string' && p.startsWith('/api/')) ?
       if(loader) loader.classList.add('done');
       document.documentElement.classList.add('hefge-boot-seen');
     } else {
-      // First page in this session - let animation play, then remember it
-      setTimeout(function(){ try{ sessionStorage.setItem('hefge_boot_seen','1'); }catch(e){} }, 3300);
-      // Also mark as seen if user taps a button before 3.3s, so next page skips it
+      // First page in this session - show loader briefly, then hide it for good
+      setTimeout(function(){
+        try{ sessionStorage.setItem('hefge_boot_seen','1'); }catch(e){}
+        try{
+          var l2=document.getElementById('hefgeLoader');
+          if(l2){ l2.classList.add('hide'); setTimeout(function(){ l2.classList.add('done'); }, 450); }
+        }catch(e){}
+      }, 1400);
+      // Also mark as seen if user taps before timer
       document.addEventListener('click', function(){ try{ sessionStorage.setItem('hefge_boot_seen','1'); }catch(e){} }, {once:true});
     }
   }catch(e){}

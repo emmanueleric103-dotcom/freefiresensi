@@ -167,7 +167,8 @@ body{padding-bottom:64px}
 .screen-confirm-btn:hover{border-color:#111827}
 
 /* BOOT / LOADER - calm, white, once per open */
-.hefge-loader{position:fixed;inset:0;z-index:9999;background:#fff;display:flex;align-items:center;justify-content:center;padding:20px}
+.hefge-loader{position:fixed;inset:0;z-index:9999;background:#fff;display:flex;align-items:center;justify-content:center;padding:20px;animation:hefgeLoaderHide .4s ease 1.4s forwards}
+@keyframes hefgeLoaderHide{to{opacity:0;visibility:hidden;pointer-events:none}}
 .hefge-loader.hide{opacity:0;pointer-events:none;transition:opacity .35s ease}
 .hefge-loader.done{display:none!important}
 html.hefge-boot-seen .hefge-loader{display:none!important}

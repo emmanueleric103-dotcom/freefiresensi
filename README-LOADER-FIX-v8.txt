@@ -1,0 +1,1 @@
+LOADER FIX v8: calm loader now auto-hides after 1.4s (CSS animation + JS hide + 2.5s safety). Fixes stuck on HEFGE / Loading your settings... Includes REDESIGN v7 + API FIX v6 + NAV v4 + BOOT v5.
