@@ -1,34 +1,30 @@
-HEFGE - WHY DEPLOY FAILED 3 TIMES - READ THIS BEFORE 4TH PUSH
-================================================================
-Your Termux git push SUCCEEDS every time (main -> main).
-The failure is in Cloudflare Dashboard, NOT in Termux.
-Termux cannot show Cloudflare's error. You must fix the Dashboard settings below.
+HEFGE v8 DEPLOY FIX - WHY IT FAILED BEFORE
+===========================================
+OLD wrangler.toml used:
+  [assets] + run_worker_first = true
+That field ONLY works on Wrangler 4. If Cloudflare's builder is on Wrangler 3, it says:
+  "Unknown field run_worker_first" / "Unexpected field assets" and FAILS every time.
 
-DO THIS IN CLOUDFLARE DASHBOARD (2 minutes, 1 time):
-1. Go to: Cloudflare Dashboard > Workers & Pages > freefiresensi > Settings > Build
-2. Set these EXACTLY:
-   - Root directory:  (EMPTY - delete everything, leave blank, or type / )
-     DO NOT use "hefge-sensitivity-lab" - that folder does NOT exist in your repo.
-     Your files are at the ROOT of the repo: wrangler.toml, src/, public/
-     If Root = hefge-sensitivity-lab, Cloudflare looks in the wrong folder and fails every time.
-   - Build command: (EMPTY - leave blank)
-   - Deploy command: npx wrangler deploy
-   - Framework preset: None
-   - Branch: main
-3. Go to: Settings > Variables > D1 Database Bindings
-   - Must have 1 binding: Variable name = DB, Database = hefge-sensitivity-lab-db
-   - If it says a different name, delete it and add DB.
-   - Do NOT add a second D1 binding.
-4. Go to: Settings > Variables > Secrets / Vars
-   - Must have: PAYSTACK_LIVE_SECRET_KEY, PAYSTACK_LIVE_PUBLIC_KEY, PAYSTACK_MODE=live, JWT_SECRET
-   - Missing secrets do NOT fail deploy, but they break login/payment after deploy.
-5. Save. Then go to Deployments > Retry deployment (or push again from Termux).
+NEW wrangler.toml (v8) uses:
+  [site] bucket = "./public"
+  compatibility_date = "2024-01-01" (older = works on both Wrangler 3 and 4)
+  NO run_worker_first, NO [assets]
+Worker now serves files from BOTH:
+  - ASSETS (if Cloudflare gives it, Wrangler 4)
+  - __STATIC_CONTENT KV (if Cloudflare gives it, Wrangler 3 Sites)
+So it deploys on either builder.
 
-WHAT EACH CLOUDFLARE ERROR MEANS:
-- "wrangler.toml not found" / "No config found" = Root directory is wrong (see step 2). Fix Root = empty.
-- "Found multiple wrangler files" / "multiple configs" = you still have wrangler_2.toml, wrangler_3.toml, wrangler_4.toml in repo. Delete them (Termux command below).
-- "D1 database not found" / "database_id ... not found" = D1 ID in wrangler.toml does not match Dashboard > D1. Check Dashboard > D1 > hefge-sensitivity-lab-db > ID = 4a0af271-9673-438d-9e27-98d7ce8be410
-- "assets directory ./public not found" = Root directory wrong, or public/ was deleted. Check public/ exists.
-- "Worker name already in use" = you have 2 Workers with same name. Use only freefiresensi.
+DASHBOARD - MUST DO 1 TIME:
+  Workers & Pages > freefiresensi > Settings > Build
+  - Root directory: EMPTY (blank or /) - NOT hefge-sensitivity-lab
+  - Build command: EMPTY
+  - Deploy command: npx wrangler deploy
+  - Branch: main
+  Settings > Variables > D1: Variable DB -> hefge-sensitivity-lab-db (1 binding only)
 
-IF YOU DO NOT FIX ROOT DIRECTORY, EVERY PUSH WILL FAIL AGAIN - EVEN WITH PERFECT CODE.
+TEST AFTER DEPLOY:
+  Open https://freefiresensitivity.hefge.cloud/api/health
+  Must show: {"ok":true, "worker":"freefiresensi", ...}
+  If health shows ok:true, Worker is UP. If home page shows "Worker is running" message, public/ was not uploaded - check Root directory = EMPTY and Retry.
+
+DO NOT push again without fixing Root directory. Code is already clean.

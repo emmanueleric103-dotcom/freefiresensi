@@ -1,1 +1,1 @@
-HEFGE v7 AUTO-SCAN - Deploy: unzip to HefgeWeb (wipe first), git add -A, commit, push. Cloudflare Root = EMPTY, Deploy = npx wrangler deploy. New: Customize page has AUTO-SCAN - measures real screen/refresh/RAM/CPU/GPU, then Grip+Style, then calculates. Manual phone select still works as fallback.
+HEFGE v8 DEPLOY FIX + v7 AUTO-SCAN. Wipe HefgeWeb, unzip, git add/commit/push. Cloudflare Root=EMPTY, Deploy=npx wrangler deploy. wrangler.toml uses [site] (Wrangler 3+4 compatible), NO run_worker_first. Worker serves from ASSETS or KV. Auto-Scan in Customize.

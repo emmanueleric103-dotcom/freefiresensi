@@ -1,40 +1,22 @@
 // HEFGE Sensitivity Lab - Worker (JWT FIX)
 // FIX: login and /api/orders now use ONE token format. Old tokens with id / user_id / sub all accepted.
 // Exp accepted in seconds OR milliseconds. No D1 wipe. No auto-migrate.
+function contentTypeFor(p){ if(p.endsWith('.html')) return 'text/html; charset=utf-8'; if(p.endsWith('.js')) return 'application/javascript; charset=utf-8'; if(p.endsWith('.css')) return 'text/css; charset=utf-8'; if(p.endsWith('.xml')) return 'application/xml; charset=utf-8'; if(p.endsWith('.txt')) return 'text/plain; charset=utf-8'; if(p.endsWith('.json')) return 'application/json; charset=utf-8'; if(p.endsWith('.svg')) return 'image/svg+xml'; return 'application/octet-stream'; }
+function cleanToFile(path){ const map={'/':'index.html','/login':'login.html','/register':'register.html','/customize':'customize.html','/packages':'packages.html','/account':'account.html','/admin':'admin.html','/faq':'faq.html','/privacy':'privacy.html','/terms':'terms.html','/about':'about.html','/free-fire-sensitivity-calculator':'free-fire-sensitivity-calculator.html','/best-free-fire-sensitivity-android':'best-free-fire-sensitivity-android.html','/free-fire-headshot-settings':'free-fire-headshot-settings.html','/free-fire-sensitivity-guide':'free-fire-sensitivity-guide.html'}; if(map[path]) return map[path]; if(path.startsWith('/')) return path.slice(1); return path; }
+async function serveStatic(request, env, url, path){
+  const file = cleanToFile(path);
+  try{ if(env.ASSETS){ let res = await env.ASSETS.fetch(request); if(res.status!==404) return res; if(!path.endsWith('.html') && file.endsWith('.html')){ const r2 = new Request(new URL('/'+file, url.origin), request); const res2 = await env.ASSETS.fetch(r2); if(res2.status!==404) return res2; } } }catch(e){}
+  try{ if(env.__STATIC_CONTENT){ let manifest={}; try{ manifest = JSON.parse(env.__STATIC_CONTENT_MANIFEST||'{}'); }catch(e){} const key = manifest[file] || file; let data = await env.__STATIC_CONTENT.get(key, 'arrayBuffer'); if(!data && key!==file) data = await env.__STATIC_CONTENT.get(file, 'arrayBuffer'); if(data) return new Response(data, {status:200, headers:{'Content-Type': contentTypeFor(file), 'Cache-Control':'public, max-age=3600'}}); } }catch(e){}
+  return null;
+}
 export default {
   async fetch(request, env, ctx) {
-    const url = new URL(request.url);
-    const path = url.pathname;
-    // CORS
+    const url = new URL(request.url); const path = url.pathname;
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors() });
-    if (path.startsWith('/api/')) {
-      try { return await handleApi(request, env, url); }
-      catch(e){ return json({ok:false, error:'Server error: '+e.message}, 500); }
-    }
-    // SEO: sitemap + robots - serve with correct content-type
-    if(path==='/sitemap.xml' || path==='/robots.txt'){
-      try{
-        if(env.ASSETS){
-          const r=await env.ASSETS.fetch(request);
-          const ct = path.endsWith('.xml') ? 'application/xml; charset=utf-8' : 'text/plain; charset=utf-8';
-          const body=await r.text();
-          return new Response(body, {status:200, headers:{'Content-Type':ct, 'Cache-Control':'public, max-age=3600'}});
-        }
-      }catch(e){}
-    }
-    // Static assets (Cloudflare Assets binding)
-    try {
-      if (env.ASSETS) {
-        let res = await env.ASSETS.fetch(request);
-        // SPA fallback for clean URLs like /login (without .html)
-        if (res.status === 404) {
-          const map = {'/':'/index.html','/login':'/login.html','/register':'/register.html','/customize':'/customize.html','/packages':'/packages.html','/account':'/account.html','/admin':'/admin.html','/faq':'/faq.html','/privacy':'/privacy.html','/terms':'/terms.html','/about':'/about.html','/free-fire-sensitivity-calculator':'/free-fire-sensitivity-calculator.html','/best-free-fire-sensitivity-android':'/best-free-fire-sensitivity-android.html','/free-fire-headshot-settings':'/free-fire-headshot-settings.html','/free-fire-sensitivity-guide':'/free-fire-sensitivity-guide.html'};
-          if (map[path]) { const r2 = new Request(new URL(map[path], url.origin), request); res = await env.ASSETS.fetch(r2); }
-        }
-        return res;
-      }
-    } catch(e){}
-    return new Response('Not found', {status:404});
+    if (path.startsWith('/api/')) { try { return await handleApi(request, env, url); } catch(e){ return json({ok:false, error:'Server error: '+e.message}, 500); } }
+    if(path==='/api/health' || path==='/health'){ return json({ok:true, worker:'freefiresensi', has_assets: !!env.ASSETS, has_kv: !!env.__STATIC_CONTENT, has_db: !!env.DB, time: new Date().toISOString()}); }
+    try{ const s = await serveStatic(request, env, url, path); if(s) return s; }catch(e){}
+    return new Response('<!doctype html><html><head><title>HEFGE - Loading</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="font-family:system-ui;background:#04070F;color:#fff;padding:24px"><h1>HEFGE Sensitivity Lab</h1><p>Worker is running, but static file not found for: '+path+'</p><p><a href="/" style="color:#00FF88">Go to Home</a> • <a href="/customize" style="color:#00FF88">Customize</a> • <a href="/api/health" style="color:#00FF88">Health check</a></p><p style="color:#888;font-size:13px">If you see this on every page, Cloudflare did not upload public/ — check Dashboard > Settings > Build > Root directory = EMPTY, then Retry deployment.</p></body></html>', {status:200, headers:{'Content-Type':'text/html; charset=utf-8'}});
   }
 };
 function cors(){ return {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Authorization'}; }
