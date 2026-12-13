@@ -1,4 +1,22 @@
 
+// NAV FIX v4: In the app there is no Cloudflare rewrite, so /account must become /account.html.
+// This catches ANY clean link that was missed in HTML and rewrites it before navigation.
+(function(){
+  const MAP={'/login':'/login.html','/register':'/register.html','/customize':'/customize.html','/packages':'/packages.html','/account':'/account.html','/admin':'/admin.html','/faq':'/faq.html','/privacy':'/privacy.html','/terms':'/terms.html','/about':'/about.html','/free-fire-sensitivity-calculator':'/free-fire-sensitivity-calculator.html','/best-free-fire-sensitivity-android':'/best-free-fire-sensitivity-android.html','/free-fire-headshot-settings':'/free-fire-headshot-settings.html','/free-fire-sensitivity-guide':'/free-fire-sensitivity-guide.html'};
+  document.addEventListener('click', function(e){
+    const a = e.target && e.target.closest ? e.target.closest('a[href^="/"]') : null;
+    if(!a) return;
+    const href = a.getAttribute('href')||'';
+    if(href.startsWith('http') || href.startsWith('/api/') || href.includes('.html') || href.includes('.css') || href.includes('.js')) return;
+    let path = href.split('?')[0].split('#')[0];
+    if(MAP[path]){
+      const suffix = href.slice(path.length);
+      a.setAttribute('href', MAP[path]+suffix);
+    }
+  }, true);
+})();
+
+
 // FIX: token is source of truth on page load. NEVER delete it because a background check returned 401.
 // Only delete when an ORDER itself fails with 401 (user explicitly tried to pay).
 function getToken(){ const t=localStorage.getItem('hefge_token'); if(!t || t==='undefined' || t==='null' || t==='') return null; return t; }

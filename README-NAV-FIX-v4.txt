@@ -1,0 +1,1 @@
+NAV FIX v4: All href=/account -> /account.html etc in every HTML, new SW v10 wipes poisoned cache, app.js rewrites any missed clean link. Works in APK (no server) AND website. After push: website - hard refresh, APK - uninstall old APK then install new one.
