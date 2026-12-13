@@ -1,0 +1,1 @@
+REDESIGN v7 CALM: white background, soft cards, rounded buttons, normal text, no 2080/neon/grid/hacking. Loader is white with spinner, hudbar removed. Includes API FIX v6 + NAV v4 + BOOT v5. After push: website + new APK (uninstall old first).
