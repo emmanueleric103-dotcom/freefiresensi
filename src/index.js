@@ -233,8 +233,6 @@ function calcEngine(input, tier){
   const brand = String(input.manufacturer||input.brand||'').trim();
   const model = String(input.model||'').trim();
   const screenRaw = parseFloat(input.screen_inch||input.screen||input.screen_size||0)||0;
-  // --- V6 TrueFeel: phone_speed + screen_size are the only phone inputs that matter ---
-  // phone_speed: laggy / normal / smooth. Backward compat: fps / condition / tier
   let speedRaw = String(input.phone_speed||input.phoneSpeed||'').toLowerCase();
   if(!speedRaw){
     const fpsN = parseInt(input.frame_rate||input.fps||60)||60;
@@ -247,13 +245,11 @@ function calcEngine(input, tier){
   if(speedRaw.includes('lag')||speedRaw.includes('slow')||speedRaw.includes('low')) speedRaw='laggy';
   else if(speedRaw.includes('smooth')||speedRaw.includes('fast')||speedRaw.includes('high')) speedRaw='smooth';
   else speedRaw='normal';
-  // screen size label: small / normal / large. If user picked a phone, use its screen. If user picked a size, use that.
   let screenLabel = String(input.screen_size_label||input.screenSize||'').toLowerCase();
   let screen = screenRaw||6.6;
   if(input.screen_size_label==='small'||input.screenSize==='small') screen=6.2;
   else if(input.screen_size_label==='large'||input.screenSize==='large') screen=6.9;
   else if(input.screen_size_label==='normal'||input.screenSize==='normal') screen=6.6;
-  // If explicit screen number came from phone DB, keep it, but label from number:
   if(screen<=6.3) screenLabel='small'; else if(screen>=6.8) screenLabel='large'; else screenLabel='normal';
   const gripRaw = String(input.grip||'').toLowerCase();
   const fingers = parseInt(input.fingers|| (gripRaw.includes('5')?5: gripRaw.includes('4')?4: gripRaw.includes('3')?3: 2))||2;
@@ -266,8 +262,6 @@ function calcEngine(input, tier){
   else if(gripRaw.includes('3')||fingers===3) grip='claw3';
   else grip='thumb2';
   const playStyle = String(input.play_style||input.style||'balanced').toLowerCase();
-
-  // ANCHOR: what actually works for most players (community consensus 2026: General 180-185, Red Dot 170-180, 2x 155-165, 4x 140-150, Sniper 85-95)
   const ANCHOR = {general:182, red_dot:176, scope_2x:162, scope_4x:144, sniper:88, free_look:135};
   const SPEED = {
     laggy:  {general:8, red_dot:7, scope_2x:5, scope_4x:4, sniper:2, free_look:4},
@@ -298,7 +292,6 @@ function calcEngine(input, tier){
   const total = (k)=> sA[k]+scA[k]+gA[k]+stA[k];
   const CAPS = {general:196, red_dot:190, scope_2x:180, scope_4x:168, sniper:112, free_look:155};
   const FLOORS = {general:160, red_dot:155, scope_2x:145, scope_4x:130, sniper:65, free_look:115};
-
   if(tier==='free'){
     let out={};
     for(const k of Object.keys(ANCHOR)) out[k]=clamp(ANCHOR[k] + total(k)*0.5 - 10, FLOORS[k]-8, CAPS[k]));
@@ -318,7 +311,6 @@ function calcEngine(input, tier){
     }
     out[k]=clamp(v, FLOORS[k], CAPS[k]);
   }
-  // DPI: stock ~390 +50 Standard / +70 Pro + speed/screen. Safe: 410-500, never 600.
   let dpiAdj = (speedRaw==='laggy'?10: speedRaw==='smooth'?-10:0) + (screenLabel==='large'?10: screenLabel==='small'?-10:0);
   let dpi = clamp(390 + (tier==='pro'?70:50) + dpiAdj, 410, 500);
   let fire = grip==='thumb2'?54 : grip==='claw3'?50 : grip==='claw4'?47 : grip==='claw5'?46 : grip.startsWith('gyro')?48 : 50;
@@ -328,7 +320,7 @@ function calcEngine(input, tier){
   const explanations=[
     (brand&&model?brand+' '+model:'Phone not selected - using Speed + Screen')+' | Speed: '+speedRaw+' | Screen: '+screenLabel+' ('+screen+'") | Grip: '+grip+' | Style: '+pickStyle+'.',
     generalMath,
-    'Why this works: we start from what works for most players (182), then make only small human corrections. Phone specs alone cannot decide sensitivity - two same phones feel different in different hands.',
+    'Why this works: we start from what works for most players (182), then make only small human corrections. Phone specs alone cannot decide sensitivity.',
     tier==='pro' ? 'Pro > Standard: Pro flick +2, but scope -3 / sniper -3 = steadier. Faster on flick, calmer on scope.' : 'Standard = full Anchor + your corrections. Free = Anchor -10, half corrections.',
     'Test in Training Ground: drag up slowly. If past head, -5 General. If below head, +5 General. Do not change DPI and in-game at same time.'
   ];
