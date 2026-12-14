@@ -1,0 +1,1 @@
+v12: Product schema fix - added image, hasMerchantReturnPolicy (7 days, case-by-case if not delivered per Terms), shippingDetails (0 NGN, 0 days, digital). Added og-image.png + icons + manifest.
