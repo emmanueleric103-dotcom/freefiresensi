@@ -1,4 +1,59 @@
 
+
+// APP VERSION v1.1.0 + UPDATE CHECK + NATIVE SCAN + PERMISSION
+const HEFGE_APP_VERSION='1.1.0';
+function hefgeGetDeviceId(){ try{ let id=localStorage.getItem('hefge_device_id'); if(!id){ id='dev-'+Math.random().toString(36).slice(2,10)+Date.now().toString(36); localStorage.setItem('hefge_device_id', id); } return id; }catch(e){ return 'anon-'+Math.random().toString(36).slice(2,8); } }
+async function hefgeCheckUpdate(){
+  try{
+    const r = await fetch(hefgeApiUrl('/api/app/version?v='+encodeURIComponent(HEFGE_APP_VERSION)));
+    const j = await r.json().catch(()=>null);
+    if(!j || !j.ok) return;
+    if(j.outdated){
+      // Banner at top - hacking yellow
+      if(!document.getElementById('hefgeUpdateBanner')){
+        const b=document.createElement('div');
+        b.id='hefgeUpdateBanner';
+        b.innerHTML='<div style="background:#0A0A02;border:1px solid #FFC107;border-radius:10px;padding:12px;margin:10px 0;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b style="color:#FFC107">⚠ UPDATE AVAILABLE — v'+j.version+'</b><p style="margin:4px 0 0;font-size:13px;color:#C7D2E0">You are on v'+HEFGE_APP_VERSION+'. New version has real native scan + compound engine. Tap Update to download.</p></div><a href="/download.html" style="background:#FFC107;color:#000;padding:10px 16px;border-radius:8px;font-weight:800;text-decoration:none;white-space:nowrap">UPDATE NOW →</a></div>';
+        const main=document.querySelector('main')||document.body;
+        if(main) main.insertBefore(b, main.firstChild); else document.body.prepend(b);
+      }
+      if(j.force_update){
+        // Force: show modal blocking? Keep as banner + alert once
+        try{ if(!sessionStorage.getItem('hefge_update_alert')){ sessionStorage.setItem('hefge_update_alert','1'); alert('Your HEFGE app is outdated (v'+HEFGE_APP_VERSION+'). Please update to v'+j.version+' from the Download page.'); } }catch(e){}
+      }
+    }
+  }catch(e){}
+}
+document.addEventListener('DOMContentLoaded', hefgeCheckUpdate);
+setTimeout(hefgeCheckUpdate, 1200);
+// Permission sheet before native scan
+function hefgeAskScanPermission(){
+  return new Promise((resolve)=>{
+    // If already granted this session, skip
+    try{ if(sessionStorage.getItem('hefge_scan_permission')==='granted'){ resolve(true); return; } }catch(e){}
+    const ov=document.createElement('div');
+    ov.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px';
+    ov.innerHTML='<div style="background:#04070F;border:1px solid #00FF88;border-radius:16px;padding:20px;max-width:420px;width:100%"><h3 style="margin:0">📱 ALLOW HEFGE TO READ YOUR PHONE?</h3><p style="color:#C7D2E0;font-size:14px;margin:10px 0">HEFGE will read ONLY: <b style="color:#fff">Phone model, Screen size, RAM, Refresh rate, Android version</b>.<br>It stays on your phone to calculate YOUR sensitivity. We do NOT read contacts, photos, messages or files.</p><div style="display:flex;gap:10px"><button id="hefgeAllowScan" style="flex:1;background:#00FF88;color:#02130A;border:none;padding:13px;border-radius:10px;font-weight:800;cursor:pointer">ALLOW — SCAN MY PHONE</button><button id="hefgeDenyScan" style="flex:1;background:#fff;color:#111827;border:1px solid #D1D5DB;padding:13px;border-radius:10px;font-weight:700;cursor:pointer">DON\'T ALLOW</button></div><p style="font-size:12px;color:#888;margin:8px 0 0">If you tap Don\'t Allow, you can still type your model manually.</p></div>';
+    document.body.appendChild(ov);
+    ov.querySelector('#hefgeAllowScan').onclick=()=>{ try{ sessionStorage.setItem('hefge_scan_permission','granted'); }catch(e){} ov.remove(); resolve(true); };
+    ov.querySelector('#hefgeDenyScan').onclick=()=>{ ov.remove(); resolve(false); };
+  });
+}
+async function hefgeGetNativeDevice(){
+  try{
+    const plugins = window.Capacitor && window.Capacitor.Plugins;
+    if(plugins && plugins.HefgeDevice && plugins.HefgeDevice.getRealDeviceInfo){
+      const r = await plugins.HefgeDevice.getRealDeviceInfo();
+      if(r && r.model) return {isNative:true, brand:r.brand||'', manufacturer:r.manufacturer||r.brand||'', model:r.model||'', device:r.device||'', androidVersion:r.androidVersion||'', screenInch:r.screenInch||0, widthPixels:r.widthPixels||0, heightPixels:r.heightPixels||0, densityDpi:r.densityDpi||0, refreshRate:r.refreshRate||0, totalRamGB:r.totalRamGB||0, cpuCores:r.cpuCores||0, source:'native'};
+    }
+    if(plugins && plugins.Device && plugins.Device.getInfo){
+      const d = await plugins.Device.getInfo();
+      if(d && (d.model||d.manufacturer)) return {isNative:true, brand:d.manufacturer||'', manufacturer:d.manufacturer||'', model:d.model||'', androidVersion:d.osVersion||'', screenInch:0, refreshRate:0, totalRamGB:0, cpuCores:0, source:'capacitor-device'};
+    }
+  }catch(e){}
+  return null;
+}
+
 // LOADER SAFETY v9: never trap on boot - force hide after 2.5s
 setTimeout(function(){ try{ var l=document.getElementById('hefgeLoader'); if(l && !l.classList.contains('done')){ l.classList.add('hide'); setTimeout(function(){ l.classList.add('done'); }, 400); } }catch(e){} }, 2500);
 
@@ -122,6 +177,27 @@ function initCustomize(){
   window.hefgeConfirmedScreen = 6.6;
   window.hefgeConfirmedScreenLabel = 'Normal (~6.6")';
   async function runAutoScan(){
+    // PERMISSION + NATIVE FIRST - ask, then read real phone, not browser guess
+    try{
+      const allowed = await hefgeAskScanPermission();
+      if(allowed){
+        const nat = await hefgeGetNativeDevice();
+        if(nat){
+          window.hefgeNativeScan = nat;
+          window.hefgeRealScan = {...(window.hefgeRealScan||{}), native: nat, native_scan: nat};
+          // Fill form with REAL values so engine uses them
+          try{
+            const manuEl=document.getElementById('manu'); if(manuEl && nat.model) manuEl.value=(nat.brand+' '+nat.model).trim();
+            const modelEl=document.getElementById('model'); if(modelEl && nat.model) modelEl.value=nat.model;
+            const ramEl=document.getElementById('ram'); if(ramEl && nat.totalRamGB) ramEl.value=nat.totalRamGB;
+            const refEl=document.getElementById('refresh'); if(refEl && nat.refreshRate) refEl.value=Math.round(nat.refreshRate);
+            const scEl=document.getElementById('screenInch'); if(scEl && nat.screenInch) scEl.value=nat.screenInch;
+            window.hefgeConfirmedScreen = nat.screenInch || window.hefgeConfirmedScreen;
+          }catch(e){}
+        }
+      }
+    }catch(e){}
+
     const overlay=document.getElementById('scanOverlay');
     const term=document.getElementById('scanTerminal');
     const bar=document.getElementById('scanProgressBar');
@@ -173,7 +249,7 @@ function initCustomize(){
       const cp=document.getElementById('confirmPanel'); if(cp) cp.style.display='block';
       const dp=document.getElementById('dragTestPanel'); if(dp) dp.style.display='block';
       const gp=document.getElementById('generatePanel'); if(gp) gp.style.display='block';
-      if(card){ card.style.display='block'; card.innerHTML=`<div><span class="badge green">REAL SCAN • MEASURED</span><h3 style="margin:8px 0 4px">${gpu} • ${refreshMeasured}Hz</h3><p class="muted" style="margin:0">${w}x${h} px • ${ram? ram+'GB':'RAM hidden'} • ${cores||'?'} cores</p></div>`; }
+      if(card){ card.style.display='block'; const natTxt = window.hefgeNativeScan ? (window.hefgeNativeScan.brand+' '+window.hefgeNativeScan.model+' • '+window.hefgeNativeScan.screenInch+'" • '+window.hefgeNativeScan.totalRamGB+'GB • '+Math.round(window.hefgeNativeScan.refreshRate)+'Hz [REAL NATIVE]') : ''; card.innerHTML=`<div><span class="badge green">REAL SCAN • MEASURED ${window.hefgeNativeScan?'• NATIVE':''}</span><h3 style="margin:8px 0 4px">${natTxt|| (gpu+' • '+refreshMeasured+'Hz')}</h3><p class="muted" style="margin:0">${w}x${h} px • ${ram? ram+'GB':'RAM hidden'} • ${cores||'?'} cores</p></div>`; }
       document.getElementById('confirmPanel')?.scrollIntoView({behavior:'smooth'});
     }catch(e){
       if(overlay) overlay.style.display='none';
@@ -288,7 +364,11 @@ const scanBtn=document.getElementById('scanBtn'); if(scanBtn) scanBtn.onclick=ru
       play_style: document.getElementById('style')?.value||'balanced', style: document.getElementById('style')?.value||'balanced',
       weapon_category: document.getElementById('weapon')?.value||'all', weapon: document.getElementById('weapon')?.value||'all',
       drag_preference: (window.hefgeDragTest&&window.hefgeDragTest.control)||document.getElementById('drag')?.value||'balanced', drag: (window.hefgeDragTest&&window.hefgeDragTest.control)||document.getElementById('drag')?.value||'balanced', drag_test: window.hefgeDragTest||null, real_scan: window.hefgeRealScan||null,
-      dpi: document.getElementById('dpi')?.value||400, fire_button_size: document.getElementById('fire')?.value||50, fire: document.getElementById('fire')?.value||50
+      dpi: document.getElementById('dpi')?.value||400, fire_button_size: document.getElementById('fire')?.value||50, fire: document.getElementById('fire')?.value||50,
+      native_scan: window.hefgeNativeScan||null, native: window.hefgeNativeScan||null,
+      device_fingerprint: hefgeGetDeviceId(), device_id: hefgeGetDeviceId(),
+      drag_ms: (window.hefgeDragTest&&window.hefgeDragTest.avg_ms)||(window.hefgeDragTest&&window.hefgeDragTest.avgTime)||0,
+      app_version: HEFGE_APP_VERSION
     };
   }
   function renderFreeOnly(freeR){

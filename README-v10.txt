@@ -1,0 +1,1 @@
+v10: download page + update check + native scan permission + compound engine v5 Pro>Standard>Free. Push -> wait Actions -> Release created -> download page works.

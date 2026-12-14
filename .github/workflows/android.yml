@@ -1,3 +1,6 @@
+permissions:
+  contents: write
+
 name: Build HEFGE Android APK + AAB - FIXED v3
 
 on:
@@ -70,6 +73,16 @@ jobs:
         with:
           name: hefge-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+
+      - name: Create GitHub Release + Upload APK
+        if: success()
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk hefge-debug.apk
+          TAG="v1.1.0-${{ github.run_number }}"
+          gh release create "$TAG" --title "HEFGE v1.1.0 Build ${{ github.run_number }}" --notes "Latest HEFGE APK - Real native scan + Compound engine v5 + Download page. Install: download hefge-debug.apk, allow unknown sources, install." hefge-debug.apk || echo "release exists or failed - check Releases page"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Upload RELEASE AAB
         uses: actions/upload-artifact@v4

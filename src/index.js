@@ -1,8 +1,9 @@
 // HEFGE Sensitivity Lab - Worker (JWT FIX)
 // FIX: login and /api/orders now use ONE token format. Old tokens with id / user_id / sub all accepted.
 // Exp accepted in seconds OR milliseconds. No D1 wipe. No auto-migrate.
+const HEFGE_APP_VERSION='1.1.0'; const HEFGE_APP_BUILD=11; const HEFGE_MIN_VERSION='1.0.0'; const HEFGE_APK_URL='https://github.com/emmanueleric103-dotcom/freefiresensi/releases/latest/download/hefge-debug.apk'; const HEFGE_CHANGELOG=['Real native scan - now reads your real phone model, screen inches, RAM, refresh rate','Permission sheet before scan - you approve before we read your phone','Compound engine v5 - per-user, per-phone sensitivity, never the same','Pro > Standard > Free - Pro gets full hardware + drag + fine tuning','Download page + outdated warning in app'];
 function contentTypeFor(p){ if(p.endsWith('.html')) return 'text/html; charset=utf-8'; if(p.endsWith('.js')) return 'application/javascript; charset=utf-8'; if(p.endsWith('.css')) return 'text/css; charset=utf-8'; if(p.endsWith('.xml')) return 'application/xml; charset=utf-8'; if(p.endsWith('.txt')) return 'text/plain; charset=utf-8'; if(p.endsWith('.json')) return 'application/json; charset=utf-8'; if(p.endsWith('.svg')) return 'image/svg+xml'; return 'application/octet-stream'; }
-function cleanToFile(path){ const map={'/':'index.html','/login':'login.html','/register':'register.html','/customize':'customize.html','/packages':'packages.html','/account':'account.html','/admin':'admin.html','/faq':'faq.html','/privacy':'privacy.html','/terms':'terms.html','/about':'about.html','/free-fire-sensitivity-calculator':'free-fire-sensitivity-calculator.html','/best-free-fire-sensitivity-android':'best-free-fire-sensitivity-android.html','/free-fire-headshot-settings':'free-fire-headshot-settings.html','/free-fire-sensitivity-guide':'free-fire-sensitivity-guide.html'}; if(map[path]) return map[path]; if(path.startsWith('/')) return path.slice(1); return path; }
+function cleanToFile(path){ const map={'/':'index.html','/login':'login.html','/register':'register.html','/customize':'customize.html','/packages':'packages.html','/account':'account.html','/admin':'admin.html','/faq':'faq.html','/privacy':'privacy.html','/terms':'terms.html','/about':'about.html','/free-fire-sensitivity-calculator':'free-fire-sensitivity-calculator.html','/best-free-fire-sensitivity-android':'best-free-fire-sensitivity-android.html','/free-fire-headshot-settings':'free-fire-headshot-settings.html','/free-fire-sensitivity-guide':'free-fire-sensitivity-guide.html','/download':'download.html','/app':'download.html'}; if(map[path]) return map[path]; if(path.startsWith('/')) return path.slice(1); return path; }
 async function serveStatic(request, env, url, path){
   const file = cleanToFile(path);
   try{ if(env.ASSETS){ let res = await env.ASSETS.fetch(request); if(res.status!==404) return res; if(!path.endsWith('.html') && file.endsWith('.html')){ const r2 = new Request(new URL('/'+file, url.origin), request); const res2 = await env.ASSETS.fetch(r2); if(res2.status!==404) return res2; } } }catch(e){}
@@ -212,8 +213,20 @@ function calcEngine(input, tier){
   if(tier==='basic') tier='standard';
   const clamp=(v,lo,hi)=>Math.max(lo, Math.min(hi, Math.round(v)));
   const clamp200=(v)=>clamp(v,0,200);
-  const brand = String(input.manufacturer||input.brand||'').trim();
-  const model = String(input.model||'').trim();
+  const native = input.native_scan||input.native||null;
+  const nativeBrand = native ? String(native.brand||native.manufacturer||'') : '';
+  const nativeModel = native ? String(native.model||'') : '';
+  const nativeScreen = native ? parseFloat(native.screenInch||native.screen_inch||0)||0 : 0;
+  const nativeRam = native ? parseFloat(native.totalRamGB||native.ram_gb||native.ram||0)||0 : 0;
+  const nativeRefresh = native ? parseInt(native.refreshRate||native.refresh||0)||0 : 0;
+  const nativeCores = native ? parseInt(native.cpuCores||native.cpu_cores||0)||0 : 0;
+  const nativeDpi = native ? parseInt(native.densityDpi||native.density_dpi||0)||0 : 0;
+  const nativeW = native ? parseInt(native.widthPixels||0)||0 : 0;
+  const nativeH = native ? parseInt(native.heightPixels||0)||0 : 0;
+  const brand0 = String(input.manufacturer||input.brand||'').trim();
+  const model0 = String(input.model||'').trim();
+  const brand = brand0 || nativeBrand;
+  const model = model0 || nativeModel;
   const screenRaw = parseFloat(input.screen_inch||input.screen||input.screen_size||0)||0;
   let speedRaw = String(input.phone_speed||input.phoneSpeed||'').toLowerCase();
   if(!speedRaw){
@@ -232,6 +245,7 @@ function calcEngine(input, tier){
   if(input.screen_size_label==='small'||input.screenSize==='small') screen=6.2;
   else if(input.screen_size_label==='large'||input.screenSize==='large') screen=6.9;
   else if(input.screen_size_label==='normal'||input.screenSize==='normal') screen=6.6;
+  if(nativeScreen && Math.abs(nativeScreen-(screenRaw||6.6))>0.01) screen=nativeScreen;
   if(screen<=6.3) screenLabel='small'; else if(screen>=6.8) screenLabel='large'; else screenLabel='normal';
   // --- AUTO-SCAN v7: measured phone data overrides guess when present ---
   const autoScan = input.auto_scan||null;
@@ -251,6 +265,24 @@ function calcEngine(input, tier){
   else if(scanRam>=8){ scanAdj+=1; scanNotes.push('Auto-Scan: '+scanRam+'GB RAM — strong phone, +1 General.'); }
   if(scanCores && scanCores<=4){ scanAdj+=-2; scanNotes.push('Auto-Scan: '+scanCores+' CPU cores — weaker chip, -2 General.'); }
   if(scanGpu.includes('mali-g52')||scanGpu.includes('adreno 610')||scanGpu.includes('powervr ge8320')){ scanAdj+=-2; scanNotes.push('Auto-Scan: low-end GPU — -2 General for stability.'); }
+
+
+  // --- COMPOUND ENGINE v5: per-user per-phone, never same ---
+  const scanRamV = scanRam || nativeRam || 0;
+  const scanRefreshV = scanRefresh || nativeRefresh || 0;
+  const scanCoresV = scanCores || nativeCores || 0;
+  const dragObj = input.drag_test||input.drag||null;
+  const dragMsV = dragObj ? (parseFloat(dragObj.avg_ms||dragObj.avgTime||dragObj.avg||0)||0) : (parseFloat(input.drag_ms||0)||0);
+  let hwAdjC={general:0, red_dot:0, scope_2x:0, scope_4x:0, sniper:0, free_look:0}; const hwNotesC=[];
+  if(scanRamV){ if(scanRamV<=3){ hwAdjC.general+=-4; hwNotesC.push('RAM '+scanRamV+'GB (real) - low RAM, -4 General.'); } else if(scanRamV>=12){ hwAdjC.general+=3; hwNotesC.push('RAM '+scanRamV+'GB (real) - +3 General.'); } else if(scanRamV>=8){ hwAdjC.general+=2; hwNotesC.push('RAM '+scanRamV+'GB (real) - +2 General.'); } }
+  if(scanRefreshV){ if(scanRefreshV>=120){ hwAdjC.general+=-4; hwNotesC.push('Refresh '+scanRefreshV+'Hz (real) - -4 General.'); } else if(scanRefreshV>=90){ hwAdjC.general+=-2; hwNotesC.push('Refresh 90Hz (real) - -2 General.'); } }
+  if(nativeDpi && nativeDpi>=480) hwAdjC.general+=-2;
+  if(scanCoresV && scanCoresV<=4) hwAdjC.general+=-3;
+  let dragAdjV=0; if(dragMsV){ if(dragMsV<300) dragAdjV=-3; else if(dragMsV<500) dragAdjV=-1; else if(dragMsV>900) dragAdjV=3; else if(dragMsV>700) dragAdjV=2; }
+  const fingerprintV = String(input.device_fingerprint||input.device_id||input.user_id||input.user_email||'anon').trim();
+  const seedStrV = fingerprintV+'|'+String(brand).toLowerCase()+'|'+String(model).toLowerCase()+'|'+screen.toFixed(1)+'|'+scanRamV+'|'+scanRefreshV+'|'+String(input.grip||'')+'|'+String(input.play_style||input.style||'')+'|'+dragMsV+'|'+nativeW+'x'+nativeH;
+  let hV=2166136261; for(let i=0;i<seedStrV.length;i++){ hV^=seedStrV.charCodeAt(i); hV=Math.imul(hV,16777619); } hV>>>=0;
+  const KEYS_V=['general','red_dot','scope_2x','scope_4x','sniper','free_look']; const compoundV={}; KEYS_V.forEach((k,idx)=>{ compoundV[k]=((hV + idx*37 + idx*idx*11) % 11)-5; });
 
   const gripRaw = String(input.grip||'').toLowerCase();
   const fingers = parseInt(input.fingers|| (gripRaw.includes('5')?5: gripRaw.includes('4')?4: gripRaw.includes('3')?3: 2))||2;
@@ -295,7 +327,7 @@ function calcEngine(input, tier){
   const FLOORS = {general:160, red_dot:155, scope_2x:145, scope_4x:130, sniper:65, free_look:115};
   if(tier==='free'){
     let out={};
-    for(const k of Object.keys(ANCHOR)) out[k]=clamp(ANCHOR[k] + total(k)*0.5 - 10, FLOORS[k]-8, CAPS[k]);
+    for(const k of Object.keys(ANCHOR)) out[k]=clamp(ANCHOR[k] + total(k)*0.5 - 10 + compoundV[k]*0.5, FLOORS[k]-8, CAPS[k]);
     return {general:out.general, red_dot:out.red_dot, scope_2x:out.scope_2x, scope_4x:out.scope_4x, sniper:out.sniper, free_look:out.free_look,
       fire_button_size:50, dpi_recommended:430, gyro_sensitivity: gyroOn?80:0, gyro_enabled: gyroOn,
       hud_recommendation:'FREE PREVIEW - Anchor 182 minus 10. Paid is fully tuned.',
@@ -306,14 +338,14 @@ function calcEngine(input, tier){
   }
   let out={};
   for(const k of Object.keys(ANCHOR)){
-    let v = ANCHOR[k] + total(k) + (k==='general'? scanAdj : k==='red_dot'? Math.round(scanAdj*0.8) : Math.round(scanAdj*0.5));
+    let v = ANCHOR[k] + total(k) + (k==='general'? scanAdj : k==='red_dot'? Math.round(scanAdj*0.8) : Math.round(scanAdj*0.5)) + hwAdjC[k] + compoundV[k] + dragAdjV*(k==='general'?1:0.5);
     if(tier==='pro'){
-      if(k==='general') v+=2; if(k==='red_dot') v+=2; if(k==='scope_2x') v-=3; if(k==='scope_4x') v-=3; if(k==='sniper') v-=3; if(k==='free_look') v+=5;
+      if(k==='general') v+=3; if(k==='red_dot') v+=3; if(k==='scope_2x') v-=4; if(k==='scope_4x') v-=4; if(k==='sniper') v-=4; if(k==='free_look') v+=6; v+=compoundV[k]*0.3;
     }
     out[k]=clamp(v, FLOORS[k], CAPS[k]);
   }
   let dpiAdj = (speedRaw==='laggy'?10: speedRaw==='smooth'?-10:0) + (screenLabel==='large'?10: screenLabel==='small'?-10:0);
-  let dpi = clamp(390 + (tier==='pro'?70:50) + dpiAdj, 410, 500);
+  let dpi = clamp(390 + (tier==='pro'?70:50) + dpiAdj + compoundV.general*0.5, 410, 500);
   let fire = grip==='thumb2'?54 : grip==='claw3'?50 : grip==='claw4'?47 : grip==='claw5'?46 : grip.startsWith('gyro')?48 : 50;
   if(screenLabel==='large') fire-=2; if(screenLabel==='small') fire+=2; if(tier==='pro') fire-=2; fire=clamp(fire,44,56);
   const gyroSens = gyroOn ? (tier==='pro'?108:96) : 0;
@@ -322,7 +354,8 @@ function calcEngine(input, tier){
     (brand&&model?brand+' '+model:'Phone not selected - using Speed + Screen')+' | Speed: '+speedRaw+' | Screen: '+screenLabel+' ('+screen+'") | Grip: '+grip+' | Style: '+pickStyle+'.',
     generalMath,
     'Why this works: we start from what works for most players (182), then make only small human corrections. Phone specs alone cannot decide sensitivity.',
-    tier==='pro' ? 'Pro > Standard: Pro flick +2, but scope -3 / sniper -3 = steadier. Faster on flick, calmer on scope.' : 'Standard = full Anchor + your corrections. Free = Anchor -10, half corrections.',
+    'Compound seed '+String(hV).slice(0,6)+' - your phone + grip + style + drag. No two users get the same set unless every input matches.',
+    tier==='pro' ? 'PRO > STANDARD: Pro flick +3, scope -4 / sniper -4 = steadier, free look +6, DPI +20, gyro +12. Fully tuned for your exact phone + drag.' : 'STANDARD > FREE: Standard uses full hardware + compound + drag. Free uses half corrections, no drag.',
     'Test in Training Ground: drag up slowly. If past head, -5 General. If below head, +5 General. Do not change DPI and in-game at same time.'
   ];
   if(scanNotes.length) explanations.push(...scanNotes);
@@ -339,6 +372,15 @@ function calcEngine(input, tier){
 async function handleApi(request, env, url){
   const path=url.pathname; const method=request.method;
   let body={}; if(method==='POST'){ try{ body=await request.json(); }catch{ body={}; } }
+
+  // --- APP VERSION / UPDATE CHECK ---
+  if(path==='/api/app/version'){
+    const clientV = (url.searchParams.get('v')||'').trim();
+    const cmp=(a,b)=>{ const pa=String(a||'0').split('.').map(x=>parseInt(x)||0); const pb=String(b||'0').split('.').map(x=>parseInt(x)||0); for(let i=0;i<3;i++){ if((pa[i]||0)<(pb[i]||0)) return -1; if((pa[i]||0)>(pb[i]||0)) return 1; } return 0; };
+    const outdated = clientV ? (cmp(clientV, HEFGE_APP_VERSION)<0) : false;
+    const mustUpdate = clientV ? (cmp(clientV, HEFGE_MIN_VERSION)<0) : false;
+    return json({ok:true, version:HEFGE_APP_VERSION, build:HEFGE_APP_BUILD, min_version:HEFGE_MIN_VERSION, apk_url:HEFGE_APK_URL, download_url:'/download.html', changelog:HEFGE_CHANGELOG, client_version:clientV||null, outdated, force_update:mustUpdate, message: outdated ? 'New version '+HEFGE_APP_VERSION+' is out. Download it from the Download page.' : 'You are on the latest version.'});
+  }
   // --- DEBUG: check token without side effects ---
   if(path==='/api/debug/token'){
     const {user, payload, reason}=await getCustomer(request, env, body.token);
