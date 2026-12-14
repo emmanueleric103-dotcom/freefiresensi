@@ -1,11 +1,19 @@
 User-agent: *
 Allow: /
-Disallow: /account
-Disallow: /account.html
-Disallow: /admin
-Disallow: /admin.html
-Disallow: /api/
 Disallow: /login
 Disallow: /register
+Disallow: /account
+Disallow: /admin
+Disallow: /api/
+Disallow: /*?*
+Allow: /free-fire-sensitivity-calculator
+Allow: /free-fire-sensitivity-guide
+Allow: /best-free-fire-sensitivity-android
+Allow: /free-fire-headshot-settings
+Allow: /customize
+Allow: /packages
+Allow: /download
+Allow: /faq
+Allow: /about
 
 Sitemap: https://freefiresensitivity.hefge.cloud/sitemap.xml

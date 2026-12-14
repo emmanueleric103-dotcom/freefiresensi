@@ -1,0 +1,1 @@
+v11 SEO FIX: robots.txt + sitemap.xml now in code + Worker serves them directly (never HTML fallback). Product URLs cleaned (?product removed). download canonical added. SW bumped to v11.
