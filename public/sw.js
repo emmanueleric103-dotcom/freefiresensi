@@ -1,7 +1,7 @@
 // HEFGE PWA v10 - FIX: old SW cached homepage as /account, causing loop back to home.
 // New version wipes old cache. HTML pages are network-first, never cached as fallback.
-const CACHE='hefge-v12-schema';
-const SHELL=['/','/index.html','/customize.html','/packages.html','/download.html','/styles.css','/app.js','/manifest.webmanifest','/icon-192.png'];
+const CACHE='hefge-v15-rebuild';
+const SHELL=['/','/index.html','/customize.html','/packages.html','/download.html','/adjust.html','/styles.css','/app.js','/manifest.webmanifest','/icon-192.png'];
 self.addEventListener('install', e=>{ e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL).catch(()=>{}))); self.skipWaiting(); });
 self.addEventListener('activate', e=>{ e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', e=>{
