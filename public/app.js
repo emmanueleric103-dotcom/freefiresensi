@@ -124,15 +124,19 @@ async function hefgeCancelOrder(orderId){ if(!confirm('Cancel this pending order
 function skeleton(n=2){ return Array.from({length:n},()=>`<div class="skeleton-card"><div class="skeleton tall"></div><div class="skeleton"></div></div>`).join(''); }
 async function loadPacks(){
   const el=document.getElementById('packs'); if(!el) return;
-  const res=await api('/api/products');
-  let pro=(res.data.products||[]).find(x=>x.id==='prod_pro'||x.slug==='pro');
-  if(!pro) pro={id:'prod_pro',slug:'pro',name:'PRO',price_kobo:50000};
-  const price=Math.round((pro.price_kobo||50000)/100);
-  el.innerHTML='<div class="panel"><h3>FREE</h3><p class="muted">Watch 1 AdSense ad to unlock. Adjust needs 1 more ad per adjust.</p><div class="price">N0</div><a class="btn btn-outline full" href="/customize.html?tier=free">GET FREE</a></div>' + '<div class="panel featured"><h3>PRO</h3><p class="muted">Full profile + DPI + HUD + 5 free adjusts, no ads.</p><div class="price">N'+price+'</div><a class="btn full" href="/customize.html?product=prod_pro">CHOOSE PRO</a></div>';
+  const {data}=await api('/api/products');
+  let prods=(data.products||[]).filter(p=>p.id==='prod_basic'||p.id==='prod_pro'||p.slug==='basic'||p.slug==='pro');
+  if(!prods.length) prods=(data.products||[]).slice(0,2);
+  if(!prods.length){ prods=[{id:'prod_basic', slug:'basic', name:'STANDARD', price_kobo:50000},{id:'prod_pro', slug:'pro', name:'PRO', price_kobo:100000}]; }
+  el.innerHTML=prods.map(p=>{
+    const isPro = p.id==='prod_pro' || p.slug==='pro'; const price=Math.round((p.price_kobo|| (isPro?100000:50000))/100); const name=isPro?'PRO':'STANDARD';
+    const desc = isPro ? 'Full profile + DPI and HUD guide. Everything in Standard + Sniper, Free Look.' : 'Basic sensitivity profile. General, Red Dot, 2X and 4X settings based on your phone.';
+    return `<div class="panel ${isPro?'featured':''}"><div style="display:flex;justify-content:space-between;align-items:start"><h3 style="margin:0">${name}</h3>${isPro?'<span class="badge green">MOST POPULAR</span>':'<span class="badge">STARTER</span>'}</div><p class="muted">${esc(desc)}</p><div class="price">N${price.toLocaleString()} <small>/ PROFILE</small></div><ul class="features">${isPro?'<li>Everything in Standard</li><li>Sniper and Free Look</li><li>DPI + HUD guide</li>':'<li>General, Red Dot, 2X, 4X</li><li>Based on your phone</li><li>Copy-paste values</li>'}</ul><a class="btn ${isPro?'':'btn-outline'} full" href="/customize.html?product=${p.id}">CHOOSE ${name} &rarr;</a><p class="muted small" style="text-align:center">PAYSTACK &middot; VERIFIED UNLOCK</p></div>`;
+  }).join('');
 }
 
 function initCustomize(){
-  const params=new URLSearchParams(location.search); const pid=(params.get('product')==='prod_basic'?'prod_pro':(params.get('product')||'prod_pro')); const isPro=pid==='prod_pro';
+  const params=new URLSearchParams(location.search); const pid=params.get('product')||'prod_basic'; const isPro=pid==='prod_pro';
   restoreDraft();
   const am=document.getElementById('authMsg');
   if(am){ const email=localStorage.getItem('hefge_email')||''; am.innerHTML = getToken() ? `Signed in${email?' as <b>'+esc(email)+'</b>':''}. Tap <b>Payment</b> to continue.` : 'Not signed in yet. Fill the form, tap Payment, sign in on the next page, and your details will be kept.'; }
@@ -326,8 +330,8 @@ const scanBtn=document.getElementById('scanBtn'); if(scanBtn) scanBtn.onclick=ru
     const el=document.getElementById('prodSummary'); if(!el) return;
     const prod=(data.products||[]).find(x=>x.id===pid) || (data.products||[])[0];
     if(!prod){ el.innerHTML='<p class="muted">Package not found.</p>'; return; }
-    const price=Math.round(((prod && prod.price_kobo) || (isPro?50000:50000))/100); const name=isPro?'PRO':'FREE';
-    const desc = isPro ? 'Full profile + DPI + gyro + weapon tuning + stability. Everything in Free + Sniper, Free Look.' : 'Phone + FPS + grip calibrated. Watch 1 Ad to unlock. General, Red Dot, 2X, 4X, Sniper, Free Look + DPI + HUD.';
+    const price=Math.round(((prod && prod.price_kobo) || (isPro?100000:50000))/100); const name=isPro?'PRO':'STANDARD';
+    const desc = isPro ? 'Full profile + DPI + gyro + weapon tuning + stability. Everything in Standard + Sniper, Free Look.' : 'Phone + FPS + grip calibrated. General, Red Dot, 2X and 4X + DPI + HUD.';
     el.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><span class="badge">SELECTED PACKAGE</span><h3 style="margin:8px 0 4px">${name}</h3><p class="muted" style="margin:0">${esc(desc)}</p></div><div style="text-align:right"><div class="price">N${price.toLocaleString()}</div><p class="muted small" style="margin:0">PAYSTACK &middot; VERIFIED UNLOCK</p></div></div>`;
   });
   function collect(){
@@ -370,39 +374,43 @@ const scanBtn=document.getElementById('scanBtn'); if(scanBtn) scanBtn.onclick=ru
   function renderFreeOnly(freeR){
     const c=collect();
     const rows=[['GENERAL',freeR.general],['RED DOT',freeR.red_dot],['2X SCOPE',freeR.scope_2x],['4X SCOPE',freeR.scope_4x],['SNIPER',freeR.sniper],['FREE LOOK',freeR.free_look]];
-    return `<div class="panel"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><span class="badge">FREE PREVIEW • GENERIC</span><h3 style="margin:8px 0 2px">YOUR FREE SENSITIVITY</h3><p class="muted small" style="margin:0">${esc(c.phone_label||'Phone not selected')} • ${esc(c.phone_speed||'normal')} • ${esc(c.screen_size_label||'auto')} • ${esc(c.grip)} • ${esc(c.play_style)}</p></div><span style="font-size:12px;color:var(--muted)">DPI ${freeR.dpi_recommended} • Fire ${freeR.fire_button_size}%</span></div><div style="margin-top:14px;display:grid;gap:0">${rows.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:11px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span style="font-size:20px;font-weight:900">${r[1]}</span></div>`).join('')}</div><p class="muted small" style="margin-top:12px">Free preview. Test in Training Ground.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-outline" id="dlFreeBtn">DOWNLOAD FREE PREVIEW (.txt)</button></div></div><div class="panel" style="margin-top:12px;border-color:#00C2FF"><div><span class="badge">FREE - WATCH 1 AD TO UNLOCK FULL SETTINGS</span><h3 style="margin:8px 0 2px">FREE - Watch 1 Ad</h3><p class="muted small" style="margin:0">Teaser shows General + Red Dot only. Watch 1 AdSense ad to unlock all 6 numbers + Download. Old leak fixed: Free no longer shows everything before ad.</p></div>
-<div style="margin-top:12px;display:grid;gap:0">${rows.slice(0,2).map(r=>`<div style="display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span style="font-size:20px;font-weight:900">${r[1]}</span></div>`).join('')}${rows.slice(2).map(r=>`<div style="display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line);opacity:.45;filter:blur(3px);user-select:none"><span><b>${r[0]}</b></span><span>...</span></div>`).join('')}</div>
-<button class="btn full" style="margin-top:12px" onclick="window.hefgeWatchAdForFree && window.hefgeWatchAdForFree()">WATCH 1 AD TO UNLOCK FREE SETTINGS</button><p class="muted small" style="margin-top:8px">After ad + 15s timer, all 6 Free numbers unlock + Download appears. Each Adjust after that needs 1 more ad.</p></div>
-<div class="panel" style="margin-top:12px"><div><span class="badge">PRO - N500 - LOCKED</span><h3 style="margin:8px 0 2px">PRO - N500</h3><p class="muted small" style="margin:0">Full settings after payment + 5 free adjusts, no ads.</p></div>
-<div style="margin-top:12px;display:grid;gap:0;opacity:.45;filter:blur(3px);user-select:none">${rows.map(r=>`<div style="display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span>...</span></div>`).join('')}</div>
-<button class="btn full" style="margin-top:12px" onclick="window.hefgeUnlock('prod_pro')">PAY - PRO N500</button></div>
-<p class="muted small" style="margin-top:10px">Pay once. Full settings in My Account after payment. If it feels wrong, use <a href="/adjust.html" style="color:var(--cyan)">Adjust Tool</a></p>`;
-  }
-  
-  // Wrap free render to add HOW WE CALCULATED - transparency
-  const _origRenderFreeOnly = renderFreeOnly;
-  renderFreeOnly = function(freeR){
-    const baseHtml = _origRenderFreeOnly(freeR);
     const rs = window.hefgeRealScan||{};
     const dt = window.hefgeDragTest||null;
-    const modelVal = (document.getElementById('phone')?.value||document.getElementById('manu')?.value||'').trim()||'Not typed - using phone you picked in form';
-    const breakdown = `<div class="panel" style="margin-top:12px;background:#04070F;border-color:#00FF88"><h3 style="margin:0">HOW WE CALCULATED — NO FAKE</h3><p class="muted small">Every number below is from your real scan + your confirm + your drag test. Nothing invented.</p><div style="margin-top:10px;display:grid;gap:6px">
-    <div>• <b>Base Anchor:</b> 182 -10 (HEFGE Anchor v4)</div>
-    <div>• <b>Refresh (measured, median - we do NOT round 88 to 90):</b> ${rs.refresh_raw? rs.refresh_raw.join(', ')+' fps → '+rs.refresh_measured+' Hz' : 'Not scanned yet'}</div>
-    <div>• <b>GPU (WebGL, real):</b> ${(rs.gpu||'Not scanned').replace(/^ANGLE /i,'')}</div>
-    <div>• <b>RAM bucket (real):</b> ${rs.ram_gb? rs.ram_gb+' GB' : 'Hidden by browser'} • <b>CPU:</b> ${rs.cpu_cores? rs.cpu_cores+' cores' : 'Unknown'}</div>
-    <div>• <b>Screen pixels (browser CSS, not inches):</b> ${rs.css_w? rs.css_w+' x '+rs.css_h+' px, DPR '+rs.dpr : 'Not scanned'}</div>
-    <div>• <b>Your model (you typed):</b> ${modelVal}</div>
-    <div>• <b>Your screen (you confirmed):</b> ${window.hefgeConfirmedScreenLabel||'Normal (~6.6")'} - estimated ${window.hefgeConfirmedScreen||6.6} inch from your pick, not measured by browser</div>
-    <div>• <b>Your drag test:</b> ${dt? 'Avg '+dt.avgTime+'ms, Speed '+dt.avgSpeed+' px/s, Control '+dt.control : 'Skipped - used Balanced (500ms default)'}</div>
-    <div>• <b>Grip:</b> ${document.getElementById('grip')?.value||'claw4'} • <b>Style:</b> ${document.getElementById('style')?.value||'balanced'}</div>
-    </div>${(freeR.explanations&&freeR.explanations.length)? `<div style="margin-top:12px"><b>ENGINE SAID:</b><ul style="margin:6px 0 0;padding-left:18px" class="muted small">${freeR.explanations.map(e=>`<li>${e}</li>`).join('')}</ul></div>` : ''}<p class="muted small" style="margin-top:10px">If any input above is wrong, fix it (re-scan, re-type model, re-tap screen size, re-do drag test) and tap GENERATE again — numbers will change because they come from inputs, not from a fixed fake table.</p></div>`;
-    return baseHtml + breakdown;
+    const phonePick = (document.getElementById('phone')?.value||document.getElementById('manu')?.value||'').trim();
+    const modelVal = phonePick ? phonePick : 'Not typed - using phone you picked in form';
+    const gpuClean = (rs.gpu||'Not scanned').replace(/^ANGLE /i,'');
+    window._hefgeFreeR = freeR;
+    window._hefgeFreeRows = rows;
+    const blurred = rows.map(r=>`<div class="free-row" style="display:flex;justify-content:space-between;padding:11px 2px;border-bottom:1px solid var(--line);opacity:.45;filter:blur(5px);user-select:none"><span><b>${r[0]}</b></span><span>...</span></div>`).join('');
+    const breakdown = `<div class="panel" style="margin-top:12px;background:#04070F;border-color:#00FF88"><h3 style="margin:0">HOW WE CALCULATED - NO FAKE</h3><p class="muted small">Every number below is from your real scan + your confirm + your drag test. Nothing invented.</p><div style="margin-top:10px;display:grid;gap:6px"><div>• <b>Base Anchor:</b> 182 -10 (HEFGE Anchor v4)</div><div>• <b>Refresh (measured):</b> ${rs.refresh_raw? rs.refresh_raw.join(', ')+' fps - using '+rs.refresh_measured+' Hz (median - we do NOT round 88 to 90)' : 'Not scanned yet'}</div><div>• <b>GPU (WebGL, real):</b> ${gpuClean}</div><div>• <b>RAM bucket (real):</b> ${rs.ram_gb? rs.ram_gb+' GB' : 'Hidden by browser'} • <b>CPU:</b> ${rs.cpu_cores? rs.cpu_cores+' cores' : 'Unknown'}</div><div>• <b>Screen pixels (browser CSS, not inches):</b> ${rs.css_w? rs.css_w+' x '+rs.css_h+' px, DPR '+rs.dpr : 'Not scanned'}</div><div>• <b>Your model (you typed):</b> ${modelVal}</div><div>• <b>Your screen (you confirmed):</b> ${window.hefgeConfirmedScreenLabel||'Normal (~6.6")'} - estimated ${window.hefgeConfirmedScreen||6.6} inch from your pick, not measured by browser</div><div>• <b>Your drag test:</b> ${dt? 'Avg '+dt.avgTime+'ms, Speed '+dt.avgSpeed+' px/s, Control '+dt.control : 'Skipped - used Balanced (500ms default)'}</div><div>• <b>Grip:</b> ${document.getElementById('grip')?.value||'claw4'} • <b>Style:</b> ${document.getElementById('style')?.value||'balanced'}</div></div>${(freeR.explanations&&freeR.explanations.length)? `<div style="margin-top:12px"><b>ENGINE SAID:</b><ul style="margin:6px 0 0;padding-left:18px" class="muted small">${freeR.explanations.map(e=>`<li>${e}</li>`).join('')}</ul></div>` : ''}<p class="muted small" style="margin-top:10px">If any input above is wrong, fix it and tap GENERATE again - numbers will change because they come from inputs, not a fixed fake table.</p></div>`;
+    return `<div class="panel" style="border-color:#00C2FF"><div><span class="badge">FREE - WATCH 1 AD (60s) TO UNLOCK</span><h3 style="margin:8px 0 2px">FREE - Watch 1 Ad (60s)</h3><p class="muted small" style="margin:0">All 6 numbers are blurred. Watch 1 AdSense ad for 60 seconds to unlock all 6 + Download. No teaser numbers. No leak.</p></div><div id="freeRows" style="margin-top:12px;display:grid;gap:0">${blurred}</div><div id="freeAdBox" style="margin-top:14px;border:1px dashed #334155;padding:12px;text-align:center;background:#04070F"><p class="muted small" style="margin:0">AD PLACEHOLDER - Real AdSense ad shows here after you paste Publisher ID.</p><p id="freeAdTimer" class="muted small" style="margin:8px 0 0">Tap Watch Ad to start 60s.</p></div><button class="btn full" id="freeWatchBtn" style="margin-top:12px" onclick="window.hefgeWatchAdForFree()">WATCH 1 AD (60s) TO UNLOCK FREE SETTINGS</button><button class="btn btn-outline" id="dlFreeBtn" style="display:none;margin-top:10px">DOWNLOAD FREE SETTINGS (.txt)</button><p class="muted small" style="margin-top:8px">After ad + 60s timer, all 6 Free numbers unblur + Download appears. Each Adjust after that needs 1 more ad (60s).</p></div><div class="panel" style="margin-top:12px"><div><span class="badge">PRO - N500 - LOCKED</span><h3 style="margin:8px 0 2px">PRO - N500</h3><p class="muted small" style="margin:0">Full settings after payment + 5 free adjusts, no ads.</p></div><div style="margin-top:12px;display:grid;gap:0;opacity:.45;filter:blur(3px);user-select:none">${rows.map(r=>`<div style="display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span>...</span></div>`).join('')}</div><button class="btn full" style="margin-top:12px" onclick="window.hefgeUnlock('prod_pro')">PAY - PRO N500</button></div><p class="muted small" style="margin-top:10px">Pay once. Full settings in My Account after payment. If it feels wrong, use <a href="/adjust.html" style="color:var(--cyan)">Adjust Tool</a></p>` + breakdown;
+  }
+  window.hefgeWatchAdForFree = function(){
+    try{(window.adsbygoogle=window.adsbygoogle||[]).push({});}catch(e){}
+    const btn=document.getElementById('freeWatchBtn'); const timer=document.getElementById('freeAdTimer');
+    if(btn) btn.disabled=true;
+    let s=60;
+    if(timer) timer.textContent='Ad playing... '+s+'s left. Do not close.';
+    if(window._hefgeFreeTimer) clearInterval(window._hefgeFreeTimer);
+    window._hefgeFreeTimer=setInterval(()=>{
+      s--;
+      if(timer) timer.textContent='Ad playing... '+s+'s left. Do not close.';
+      if(s<=0){
+        clearInterval(window._hefgeFreeTimer);
+        const rows=window._hefgeFreeRows||[];
+        const box=document.getElementById('freeRows');
+        if(box) box.innerHTML=rows.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:11px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span style="font-size:20px;font-weight:900">${r[1]}</span></div>`).join('');
+        if(timer) timer.textContent='Unlocked - all 6 numbers shown.';
+        if(btn) btn.textContent='UNLOCKED - FREE SETTINGS SHOWN';
+        const dl=document.getElementById('dlFreeBtn'); if(dl) dl.style.display='block';
+        window._hefgeFreeUnlocked=true;
+      }
+    },1000);
   };
 
 window.hefgeDownload = function(settings, tierLabel){
     const c=collect();
-    const txt = `HEFGE SENSITIVITY LAB - ${tierLabel} PROFILE - ENGINE v4.0\n${tierLabel.includes('FREE')?'*** FREE PREVIEW - GENERIC, NOT CALIBRATED - PAY TO UNLOCK PRO ***\n':''}==========================================\nPhone: ${c.phone_label||'Not selected'}\nScreen: ${c.screen_inch}" - Refresh ${c.refresh_rate}Hz - Touch ${c.touch_sampling}Hz - RAM ${c.ram_gb}GB\nFrame Rate: ${c.frame_rate} FPS - Graphics: ${c.graphics} - Condition: ${c.phone_condition}\nGrip: ${c.grip} - Play Style: ${c.play_style} - Weapon: ${c.weapon_category} - Drag: ${c.drag_preference} - Gyro: ${c.gyro}\n\nFULL SETTINGS (0-200)\nGeneral: ${settings.general}\nRed Dot: ${settings.red_dot}\n2X Scope: ${settings.scope_2x}\n4X Scope: ${settings.scope_4x}\nSniper Scope: ${settings.sniper}\nFree Look: ${settings.free_look}\n\nDPI: ${settings.dpi_recommended}\nGyro Sensitivity: ${settings.gyro_sensitivity||0} (${settings.gyro_enabled?'ON':'OFF'})\nFire Button Size: ${settings.fire_button_size}%\nHUD: ${settings.hud_recommendation}\n\nWHY THESE NUMBERS\n${(settings.explanations||[]).join('\n')}\n\nHOW TO APPLY IN FREE FIRE\n1. Open Free Fire > Settings (gear) > Sensitivity - type each number above.\n2. Settings > DPI / Display - set DPI to ${settings.dpi_recommended} (in phone Developer Options or game settings).\n3. Settings > Controls > Custom HUD - set Fire Button to ${settings.fire_button_size}%.\n4. Go to Training Ground - drag up slowly. If it goes past head, -5 General. If it stops below head, +5 General.\n5. Do NOT change DPI and in-game at same time.\n\nHEFGE SENSITIVITY LAB - Precision. Performance. Control.\nhttps://freefiresensitivity.hefge.cloud/\nSensitivity improves control. It does not guarantee headshots.\n`;
+    const txt = `HEFGE SENSITIVITY LAB - ${tierLabel} PROFILE - ENGINE v4.0\n${tierLabel.includes('FREE')?'*** FREE PREVIEW - GENERIC, NOT CALIBRATED - PAY TO UNLOCK STANDARD/PRO ***\n':''}==========================================\nPhone: ${c.phone_label||'Not selected'}\nScreen: ${c.screen_inch}" - Refresh ${c.refresh_rate}Hz - Touch ${c.touch_sampling}Hz - RAM ${c.ram_gb}GB\nFrame Rate: ${c.frame_rate} FPS - Graphics: ${c.graphics} - Condition: ${c.phone_condition}\nGrip: ${c.grip} - Play Style: ${c.play_style} - Weapon: ${c.weapon_category} - Drag: ${c.drag_preference} - Gyro: ${c.gyro}\n\nFULL SETTINGS (0-200)\nGeneral: ${settings.general}\nRed Dot: ${settings.red_dot}\n2X Scope: ${settings.scope_2x}\n4X Scope: ${settings.scope_4x}\nSniper Scope: ${settings.sniper}\nFree Look: ${settings.free_look}\n\nDPI: ${settings.dpi_recommended}\nGyro Sensitivity: ${settings.gyro_sensitivity||0} (${settings.gyro_enabled?'ON':'OFF'})\nFire Button Size: ${settings.fire_button_size}%\nHUD: ${settings.hud_recommendation}\n\nWHY THESE NUMBERS\n${(settings.explanations||[]).join('\n')}\n\nHOW TO APPLY IN FREE FIRE\n1. Open Free Fire > Settings (gear) > Sensitivity - type each number above.\n2. Settings > DPI / Display - set DPI to ${settings.dpi_recommended} (in phone Developer Options or game settings).\n3. Settings > Controls > Custom HUD - set Fire Button to ${settings.fire_button_size}%.\n4. Go to Training Ground - drag up slowly. If it goes past head, -5 General. If it stops below head, +5 General.\n5. Do NOT change DPI and in-game at same time.\n\nHEFGE SENSITIVITY LAB - Precision. Performance. Control.\nhttps://freefiresensitivity.hefge.cloud/\nSensitivity improves control. It does not guarantee headshots.\n`;
     const blob=new Blob([txt],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`HEFGE-${tierLabel}-${(c.phone_label||'profile').replace(/[^A-Za-z0-9]+/g,'-')}.txt`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
   };
   const prev=document.getElementById('previewBtn'); if(prev){ prev.textContent='GENERATE MY FREE SENSITIVITY →'; prev.onclick=async()=>{
@@ -456,7 +464,7 @@ window.hefgeDownload = function(settings, tierLabel){
       }
       if(box) box.innerHTML='<div class="panel"><b>PAYMENT FAILED TO START</b><p class="muted">'+esc(msg)+'</p></div>'; return;
     }
-    const order=o.data.order; const showPrice=Math.round((order.price_kobo|| (isPro?50000:50000))/100);
+    const order=o.data.order; const showPrice=Math.round((order.price_kobo|| (isPro?100000:50000))/100);
     document.getElementById('checkoutBox').innerHTML=`<div class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><span class="badge">STEP 2 &middot; PAYMENT</span><h3 style="margin:8px 0 4px">REVIEW YOUR ORDER</h3><p>${esc(order.product_name)} &mdash; <b>N${showPrice.toLocaleString()}</b></p><p class="muted small">Order ${esc(order.id)} &middot; Status ${esc(order.status)}</p></div><div style="text-align:right"><div class="price">N${showPrice.toLocaleString()}</div></div></div><button class="btn full" id="payBtn" style="margin-top:14px">PAY WITH PAYSTACK &rarr;</button><p id="payMsg" class="muted small" style="text-align:center;margin-top:8px">SECURE CHECKOUT ON PAYSTACK &middot; CARD, BANK, USSD OR TRANSFER</p></div>`;
     document.getElementById('payBtn').onclick=async()=>{
       const p=await api('/api/payments/initiate',{method:'POST', body:JSON.stringify({order_id:order.id})});
