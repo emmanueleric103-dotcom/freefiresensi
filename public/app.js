@@ -390,11 +390,11 @@ const scanBtn=document.getElementById('scanBtn'); if(scanBtn) scanBtn.onclick=ru
     const btn=document.getElementById('freeWatchBtn'); const timer=document.getElementById('freeAdTimer');
     if(btn) btn.disabled=true;
     let s=60;
-    if(timer) timer.textContent='Ad playing... '+s+'s left. Do not close.';
+    if(timer) timer.textContent='Please wait... '+s+'s left. ';
     if(window._hefgeFreeTimer) clearInterval(window._hefgeFreeTimer);
     window._hefgeFreeTimer=setInterval(()=>{
       s--;
-      if(timer) timer.textContent='Ad playing... '+s+'s left. Do not close.';
+      if(timer) timer.textContent='Please wait... '+s+'s left. ';
       if(s<=0){
         clearInterval(window._hefgeFreeTimer);
         const rows=window._hefgeFreeRows||[];
@@ -433,7 +433,7 @@ window.hefgeDownload = function(settings, tierLabel){
       return;
     }
     const box=document.getElementById('checkoutBox');
-    if(box) box.innerHTML='<div class="panel"><b>OPENING PAYSTACK…</b><p class="muted small">Creating your order, then redirecting to secure Paystack checkout. Do not close this page.</p></div>';
+    if(box) box.innerHTML='<div class="panel"><b>OPENING PAYSTACK…</b><p class="muted small">Creating your order, then redirecting to secure Paystack checkout.  this page.</p></div>';
     document.getElementById('checkoutBox')?.scrollIntoView({behavior:'smooth'});
     const o=await api('/api/orders',{method:'POST', body:JSON.stringify({product_id:productId, device_input:collect()})});
     if(!o.data.ok){
