@@ -17,5 +17,7 @@ Allow: /packages
 Allow: /download
 Allow: /faq
 Allow: /about
+Disallow: /adjust
+Disallow: /adjust.html
 
 Sitemap: https://freefiresensitivity.hefge.cloud/sitemap.xml

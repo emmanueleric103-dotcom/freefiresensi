@@ -390,6 +390,42 @@ async function handleApi(request, env, url){
     const {user, payload, reason}=await getCustomer(request, env, body.token);
     return json({ok:!!user, reason, has_token: !!request.headers.get('Authorization'), payload_user_id: payload?uidFromPayload(payload):null, payload_exp: payload?.exp||null, user_email: user?.email||null});
   }
+
+  // --- ADJUST TOOL v14: Pro gets 5 free adjusts per paid PRO order. Free gets adjust by watching an AdSense ad (client-side).
+  // Server counts Pro adjusts in D1 so clearing browser storage does NOT reset it.
+  if(path==='/api/adjust' && method==='GET'){
+    const orderId = url.searchParams.get('order_id')||'';
+    if(!orderId) return json({ok:false, error:'order_id required'}, 400);
+    try{ await env.DB.prepare('CREATE TABLE IF NOT EXISTS hefge_adjusts (id TEXT PRIMARY KEY, order_id TEXT, user_id TEXT, symptom TEXT, settings_json TEXT, created_at TEXT)').run(); }catch(e){}
+    let order=null; try{ order=await env.DB.prepare('SELECT * FROM orders WHERE id=?').first(); }catch(e){}
+    // NOTE: above uses no bind for brevity in some builds — try bound version if null
+    if(!order){ try{ order=await env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(orderId).first(); }catch(e){} }
+    if(!order) return json({ok:false, error:'Order not found. Paste the Order ID from My Account.'}, 404);
+    if(order.status!=='paid') return json({ok:false, error:'Order not paid yet.'}, 403);
+    if(order.product_id!=='prod_pro') return json({ok:false, error:'Adjusts with Pro counter are for PRO orders. Free adjusts by watching an ad.'}, 403);
+    let cnt={c:0}; try{ cnt=await env.DB.prepare('SELECT COUNT(*) as c FROM hefge_adjusts WHERE order_id=?').bind(orderId).first(); }catch(e){}
+    const used = cnt?Number(cnt.c||0):0;
+    return json({ok:true, order_id:orderId, product_id:order.product_id, adjusts_used:used, adjusts_left:Math.max(0,5-used), adjusts_total:5});
+  }
+  if(path==='/api/adjust' && method==='POST'){
+    let body={}; try{ body=await request.json(); }catch(e){}
+    const orderId=body.order_id||body.orderId||'';
+    const symptom=body.symptom||'';
+    const newSettings=body.new_settings||body.settings||null;
+    if(!orderId) return json({ok:false, error:'order_id required'}, 400);
+    try{ await env.DB.prepare('CREATE TABLE IF NOT EXISTS hefge_adjusts (id TEXT PRIMARY KEY, order_id TEXT, user_id TEXT, symptom TEXT, settings_json TEXT, created_at TEXT)').run(); }catch(e){}
+    let order=null; try{ order=await env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(orderId).first(); }catch(e){}
+    if(!order) return json({ok:false, error:'Order not found.'}, 404);
+    if(order.status!=='paid') return json({ok:false, error:'Order not paid yet.'}, 403);
+    if(order.product_id!=='prod_pro') return json({ok:false, error:'Only PRO orders get 5 free adjusts. Free adjusts by watching an ad.'}, 403);
+    let cnt={c:0}; try{ cnt=await env.DB.prepare('SELECT COUNT(*) as c FROM hefge_adjusts WHERE order_id=?').bind(orderId).first(); }catch(e){}
+    const used=Number(cnt?cnt.c||0:0);
+    if(used>=5) return json({ok:false, error:'No Pro adjusts left (5/5 used). Watch an ad for more adjusts, or buy a new Pro profile.', adjusts_used:used, adjusts_left:0}, 403);
+    const aid='adj_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+    try{ await env.DB.prepare('INSERT INTO hefge_adjusts (id, order_id, user_id, symptom, settings_json, created_at) VALUES (?,?,?,?,?,?)').bind(aid, orderId, order.user_id||'', symptom, JSON.stringify(newSettings||{}), new Date().toISOString()).run(); }catch(e){ return json({ok:false, error:'Could not save adjust: '+e.message}, 500); }
+    return json({ok:true, adjust_id:aid, adjusts_used:used+1, adjusts_left:Math.max(0,5-(used+1)), adjusts_total:5, new_settings:newSettings});
+  }
+
   // --- PRODUCTS ---
   if(path==='/api/products' && method==='GET'){
     try{
@@ -399,7 +435,7 @@ async function handleApi(request, env, url){
     // Fallback: D1 empty or table missing - never show "No packages yet" to buyers
     return json({ok:true, products:[
       {id:'prod_basic', slug:'basic', name:'STANDARD', description:'Basic sensitivity profile.', price_kobo:50000, features:[]},
-      {id:'prod_pro', slug:'pro', name:'PRO', description:'Full profile + DPI and HUD guide.', price_kobo:100000, features:[]}
+      {id:'prod_pro', slug:'pro', name:'PRO', description:'Full profile + DPI and HUD guide.', price_kobo:50000, features:[]}
     ], fallback:true});
   }
   // --- ENGINE (no auth) ---
@@ -487,7 +523,7 @@ async function handleApi(request, env, url){
     try{ product=await env.DB.prepare('SELECT * FROM products WHERE id=?').bind(product_id).first(); }catch(e){}
     if(!product){
       // Fallback if D1 products table is empty - use hardcoded Standard/Pro so checkout still works
-      const fb = product_id==='prod_pro' ? {id:'prod_pro', name:'PRO', price_kobo:100000} : {id:'prod_basic', name:'STANDARD', price_kobo:50000};
+      const fb = product_id==='prod_pro' ? {id:'prod_pro', name:'PRO', price_kobo:50000} : {id:'prod_basic', name:'STANDARD', price_kobo:50000};
       product = fb;
     }
     const orderId=genId('ord');
