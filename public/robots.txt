@@ -10,6 +10,8 @@ Allow: /free-fire-sensitivity-calculator
 Allow: /free-fire-sensitivity-guide
 Allow: /best-free-fire-sensitivity-android
 Allow: /free-fire-headshot-settings
+Allow: /free-fire-sensitivity-4gb-ram-headshot
+Allow: /free-fire-sensitivity-infinix-hot
 Allow: /customize
 Allow: /packages
 Allow: /download
