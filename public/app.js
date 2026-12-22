@@ -1,9 +1,13 @@
 
 
-// APP VERSION v1.1.0 + UPDATE CHECK + NATIVE SCAN + PERMISSION
+// APP VERSION v1.2.0 + UPDATE CHECK + NATIVE SCAN + PERMISSION
 const HEFGE_APP_VERSION='1.2.0';
 function hefgeGetDeviceId(){ try{ let id=localStorage.getItem('hefge_device_id'); if(!id){ id='dev-'+Math.random().toString(36).slice(2,10)+Date.now().toString(36); localStorage.setItem('hefge_device_id', id); } return id; }catch(e){ return 'anon-'+Math.random().toString(36).slice(2,8); } }
 async function hefgeCheckUpdate(){
+  // v18: update banner ONLY in the native app. Website home must never show it,
+  // and a cached old app.js on the web was making it show after updating.
+  const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  if(!isNative){ const old=document.getElementById('hefgeUpdateBanner'); if(old) old.remove(); return; }
   try{
     const r = await fetch(hefgeApiUrl('/api/app/version?v='+encodeURIComponent(HEFGE_APP_VERSION)));
     const j = await r.json().catch(()=>null);

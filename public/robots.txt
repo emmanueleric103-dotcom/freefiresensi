@@ -5,6 +5,7 @@ Disallow: /register
 Disallow: /account
 Disallow: /admin
 Disallow: /api/
+Disallow: /*?*
 Allow: /free-fire-sensitivity-calculator
 Allow: /free-fire-sensitivity-guide
 Allow: /best-free-fire-sensitivity-android
