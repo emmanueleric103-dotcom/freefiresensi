@@ -1,11 +1,11 @@
 // HEFGE Sensitivity Lab - Worker (JWT FIX)
 // FIX: login and /api/orders now use ONE token format. Old tokens with id / user_id / sub all accepted.
 // Exp accepted in seconds OR milliseconds. No D1 wipe. No auto-migrate.
-const HEFGE_APP_VERSION='1.1.0'; const HEFGE_APP_BUILD=11; const HEFGE_MIN_VERSION='1.0.0'; const HEFGE_APK_URL='https://github.com/emmanueleric103-dotcom/freefiresensi/releases/latest/download/hefge-debug.apk'; const HEFGE_CHANGELOG=['Real native scan - now reads your real phone model, screen inches, RAM, refresh rate','Permission sheet before scan - you approve before we read your phone','Compound engine v5 - per-user, per-phone sensitivity, never the same','Pro > Standard > Free - Pro gets full hardware + drag + fine tuning','Download page + outdated warning in app'];
-const HEFGE_ROBOTS_TXT = 'User-agent: *\nAllow: /\nDisallow: /login\nDisallow: /register\nDisallow: /account\nDisallow: /admin\nDisallow: /api/\nDisallow: /*?*\nAllow: /free-fire-sensitivity-calculator\nAllow: /free-fire-sensitivity-guide\nAllow: /best-free-fire-sensitivity-android\nAllow: /free-fire-headshot-settings\nAllow: /customize\nAllow: /packages\nAllow: /download\nAllow: /faq\nAllow: /about\n\nSitemap: https://freefiresensitivity.hefge.cloud/sitemap.xml\n';
+const HEFGE_APP_VERSION='1.2.0'; const HEFGE_APP_BUILD=12; const HEFGE_MIN_VERSION='1.0.0'; const HEFGE_APK_URL='https://github.com/emmanueleric103-dotcom/freefiresensi/releases/latest/download/hefge-debug.apk'; const HEFGE_CHANGELOG=['Real native scan - now reads your real phone model, screen inches, RAM, refresh rate','Permission sheet before scan - you approve before we read your phone','Compound engine v5 - per-user, per-phone sensitivity, never the same','Pro > Standard > Free - Pro gets full hardware + drag + fine tuning','Download page + outdated warning in app','REGENERATE ₦200 - fix old sensitivity that stopped working','PRO is ₦500 only - Standard removed'];
+const HEFGE_ROBOTS_TXT = 'User-agent: *\nAllow: /\nDisallow: /login\nDisallow: /register\nDisallow: /account\nDisallow: /admin\nDisallow: /api/\nDisallow: /*?*\nAllow: /free-fire-sensitivity-calculator\nAllow: /free-fire-sensitivity-guide\nAllow: /best-free-fire-sensitivity-android\nAllow: /free-fire-headshot-settings\nAllow: /customize\nAllow: /packages\nAllow: /regenerate\nAllow: /adjust\nAllow: /download\nAllow: /faq\nAllow: /about\n\nSitemap: https://freefiresensitivity.hefge.cloud/sitemap.xml\n';
 const HEFGE_SITEMAP_XML = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>https://freefiresensitivity.hefge.cloud/</loc><lastmod>2026-12-14</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/customize</loc><lastmod>2026-12-14</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/packages</loc><lastmod>2026-12-14</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-calculator</loc><lastmod>2026-12-14</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/best-free-fire-sensitivity-android</loc><lastmod>2026-12-14</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-headshot-settings</loc><lastmod>2026-12-14</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-guide</loc><lastmod>2026-12-14</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/download</loc><lastmod>2026-12-14</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/faq</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/about</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/privacy</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/terms</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>\n</urlset>\n';
 function contentTypeFor(p){ if(p.endsWith('.html')) return 'text/html; charset=utf-8'; if(p.endsWith('.js')) return 'application/javascript; charset=utf-8'; if(p.endsWith('.css')) return 'text/css; charset=utf-8'; if(p.endsWith('.xml')) return 'application/xml; charset=utf-8'; if(p.endsWith('.txt')) return 'text/plain; charset=utf-8'; if(p.endsWith('.json')) return 'application/json; charset=utf-8'; if(p.endsWith('.svg')) return 'image/svg+xml'; return 'application/octet-stream'; }
-function cleanToFile(path){ const map={'/':'index.html','/login':'login.html','/register':'register.html','/customize':'customize.html','/packages':'packages.html','/account':'account.html','/admin':'admin.html','/faq':'faq.html','/privacy':'privacy.html','/terms':'terms.html','/about':'about.html','/free-fire-sensitivity-calculator':'free-fire-sensitivity-calculator.html','/best-free-fire-sensitivity-android':'best-free-fire-sensitivity-android.html','/free-fire-headshot-settings':'free-fire-headshot-settings.html','/free-fire-sensitivity-guide':'free-fire-sensitivity-guide.html','/download':'download.html','/app':'download.html'}; if(map[path]) return map[path]; if(path.startsWith('/')) return path.slice(1); return path; }
+function cleanToFile(path){ const map={'/':'index.html','/login':'login.html','/register':'register.html','/customize':'customize.html','/packages':'packages.html','/account':'account.html','/admin':'admin.html','/faq':'faq.html','/privacy':'privacy.html','/terms':'terms.html','/about':'about.html','/free-fire-sensitivity-calculator':'free-fire-sensitivity-calculator.html','/best-free-fire-sensitivity-android':'best-free-fire-sensitivity-android.html','/free-fire-headshot-settings':'free-fire-headshot-settings.html','/free-fire-sensitivity-guide':'free-fire-sensitivity-guide.html','/adjust':'adjust.html','/regenerate':'regenerate.html','/download':'download.html','/app':'download.html'}; if(map[path]) return map[path]; if(path.startsWith('/')) return path.slice(1); return path; }
 async function serveStatic(request, env, url, path){
   const file = cleanToFile(path);
   try{ if(env.ASSETS){ let res = await env.ASSETS.fetch(request); if(res.status!==404) return res; if(!path.endsWith('.html') && file.endsWith('.html')){ const r2 = new Request(new URL('/'+file, url.origin), request); const res2 = await env.ASSETS.fetch(r2); if(res2.status!==404) return res2; } } }catch(e){}
@@ -373,6 +373,40 @@ function calcEngine(input, tier){
     disclaimer:'Sensitivity improves control. It does not guarantee headshots. Test in Training Ground, adjust +-5 if it overshoots.'};
 }
 
+// ===== v17: ONE PRICE LIST. Server decides price, never D1, never browser. =====
+// FREE = watch ad. PRO = ₦500. REGENERATE = ₦200. Standard/Basic removed.
+const HEFGE_PRODUCTS={
+  prod_free:{id:'prod_free',slug:'free',name:'FREE',description:'Watch 1 ad to unlock your calibrated profile.',price_kobo:0,features:['All 6 settings','Watch 1 ad (60s)','Adjust = 1 ad each']},
+  prod_pro:{id:'prod_pro',slug:'pro',name:'PRO',description:'Full profile + DPI + HUD + 5 free adjusts. No ads.',price_kobo:50000,features:['All 6 settings + DPI + HUD','5 free adjusts','No ads']},
+  prod_regenerate:{id:'prod_regenerate',slug:'regenerate',name:'REGENERATE',description:'Fix old sensitivity that stopped working. Corrected from your current numbers.',price_kobo:20000,features:['Uses your old numbers','Fixes flying / body / shaking / slow','Saved in My Account']}
+};
+function productFor(id){ return HEFGE_PRODUCTS[String(id||'')]||null; }
+async function ensureUserSeen(env){ try{ await env.DB.prepare('ALTER TABLE users ADD COLUMN last_seen_at TEXT').run(); }catch(e){} }
+async function touchUser(env,userId){ if(!userId) return; await ensureUserSeen(env); try{ await env.DB.prepare('UPDATE users SET last_seen_at=? WHERE id=?').bind(new Date().toISOString(),userId).run(); }catch(e){} }
+// REGENERATE ENGINE: correct the user's OWN old numbers. Same deltas as Adjust Tool, scaled by severity.
+function calcRegenerate(input){
+  input=input||{};
+  const clamp=(v)=>Math.max(0,Math.min(200,Math.round(Number(v)||0)));
+  const old=input.old_settings||input.current||input.settings||{};
+  const cur={general:clamp(old.general),red_dot:clamp(old.red_dot??old.red),scope_2x:clamp(old.scope_2x??old.x2),scope_4x:clamp(old.scope_4x??old.x4),sniper:clamp(old.sniper),free_look:clamp(old.free_look??old.free)};
+  const symptom=String(input.symptom||'body').toLowerCase();
+  const severity=String(input.severity||'normal').toLowerCase();
+  const f=severity==='small'?0.6:severity==='strong'?1.5:1;
+  const DELTAS={flying:{general:-8,red_dot:-6,scope_2x:-5,scope_4x:-4,sniper:-3,free_look:-4},body:{general:8,red_dot:6,scope_2x:5,scope_4x:4,sniper:3,free_look:4},shaking:{general:-4,red_dot:-4,scope_2x:-6,scope_4x:-8,sniper:-8,free_look:-2},slow:{general:10,red_dot:6,scope_2x:4,scope_4x:3,sniper:2,free_look:10}};
+  const LABELS={flying:'Flying over enemy',body:'Locking into body',shaking:'Shaking on scope',slow:'Too slow to turn'};
+  const d=DELTAS[symptom]||DELTAS.body;
+  const out={}; for(const k of Object.keys(cur)) out[k]=clamp(cur[k]+d[k]*f);
+  let dpi=parseInt(input.dpi||input.dpi_recommended||0)||0;
+  if(dpi){ if(symptom==='flying'||symptom==='shaking') dpi-=Math.round(20*f); if(symptom==='body'||symptom==='slow') dpi+=Math.round(20*f); dpi=Math.max(380,Math.min(520,dpi)); }
+  let fire=parseInt(input.fire||input.fire_button_size||0)||0;
+  if(fire){ if(symptom==='body') fire+=Math.round(2*f); if(symptom==='flying') fire-=Math.round(2*f); fire=Math.max(40,Math.min(58,fire)); }
+  return {...out,fire_button_size:fire||50,dpi_recommended:dpi||430,gyro_sensitivity:0,gyro_enabled:false,tier:'regenerate',symptom,severity,old_settings:cur,
+    phone_label:String(input.phone_label||input.model||'Your old profile'),
+    hud_recommendation:'REGENERATED for: '+(LABELS[symptom]||symptom)+' ('+severity+'). Test 3 games before changing anything else.',
+    explanations:['Regenerated from YOUR old numbers, not a fresh guess.','Problem: '+(LABELS[symptom]||symptom)+' - correction size: '+severity+'.','General '+cur.general+' -> '+out.general+', Red Dot '+cur.red_dot+' -> '+out.red_dot+', 2x '+cur.scope_2x+' -> '+out.scope_2x+', 4x '+cur.scope_4x+' -> '+out.scope_4x+', Sniper '+cur.sniper+' -> '+out.sniper+', Free Look '+cur.free_look+' -> '+out.free_look+'.','Test in Training Ground for 3 games. Do not change DPI and in-game at the same time.'],
+    disclaimer:'Sensitivity improves control. It does not guarantee headshots.'};
+}
+
 async function handleApi(request, env, url){
   const path=url.pathname; const method=request.method;
   let body={}; if(method==='POST'){ try{ body=await request.json(); }catch{ body={}; } }
@@ -397,9 +431,9 @@ async function handleApi(request, env, url){
     const orderId = url.searchParams.get('order_id')||'';
     if(!orderId) return json({ok:false, error:'order_id required'}, 400);
     try{ await env.DB.prepare('CREATE TABLE IF NOT EXISTS hefge_adjusts (id TEXT PRIMARY KEY, order_id TEXT, user_id TEXT, symptom TEXT, settings_json TEXT, created_at TEXT)').run(); }catch(e){}
-    let order=null; try{ order=await env.DB.prepare('SELECT * FROM orders WHERE id=?').first(); }catch(e){}
-    // NOTE: above uses no bind for brevity in some builds — try bound version if null
-    if(!order){ try{ order=await env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(orderId).first(); }catch(e){} }
+    let order=null; try{ order=await env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(orderId).first(); }catch(e){}
+    const {user:adjUser}=await getCustomer(request, env, null);
+    if(order && adjUser && order.user_id && order.user_id!==adjUser.id) return json({ok:false, error:'That PRO order belongs to another account.'}, 403);
     if(!order) return json({ok:false, error:'Order not found. Paste the Order ID from My Account.'}, 404);
     if(order.status!=='paid') return json({ok:false, error:'Order not paid yet.'}, 403);
     if(order.product_id!=='prod_pro') return json({ok:false, error:'Adjusts with Pro counter are for PRO orders. Free adjusts by watching an ad.'}, 403);
@@ -408,7 +442,7 @@ async function handleApi(request, env, url){
     return json({ok:true, order_id:orderId, product_id:order.product_id, adjusts_used:used, adjusts_left:Math.max(0,5-used), adjusts_total:5});
   }
   if(path==='/api/adjust' && method==='POST'){
-    let body={}; try{ body=await request.json(); }catch(e){}
+    // body already parsed above. Re-reading request.json() here emptied it and broke Pro adjusts.
     const orderId=body.order_id||body.orderId||'';
     const symptom=body.symptom||'';
     const newSettings=body.new_settings||body.settings||null;
@@ -416,6 +450,8 @@ async function handleApi(request, env, url){
     try{ await env.DB.prepare('CREATE TABLE IF NOT EXISTS hefge_adjusts (id TEXT PRIMARY KEY, order_id TEXT, user_id TEXT, symptom TEXT, settings_json TEXT, created_at TEXT)').run(); }catch(e){}
     let order=null; try{ order=await env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(orderId).first(); }catch(e){}
     if(!order) return json({ok:false, error:'Order not found.'}, 404);
+    const {user:adjUser2}=await getCustomer(request, env, body.token);
+    if(adjUser2 && order.user_id && order.user_id!==adjUser2.id) return json({ok:false, error:'That PRO order belongs to another account.'}, 403);
     if(order.status!=='paid') return json({ok:false, error:'Order not paid yet.'}, 403);
     if(order.product_id!=='prod_pro') return json({ok:false, error:'Only PRO orders get 5 free adjusts. Free adjusts by watching an ad.'}, 403);
     let cnt={c:0}; try{ cnt=await env.DB.prepare('SELECT COUNT(*) as c FROM hefge_adjusts WHERE order_id=?').bind(orderId).first(); }catch(e){}
@@ -426,21 +462,13 @@ async function handleApi(request, env, url){
     return json({ok:true, adjust_id:aid, adjusts_used:used+1, adjusts_left:Math.max(0,5-(used+1)), adjusts_total:5, new_settings:newSettings});
   }
 
-  // --- PRODUCTS ---
+  // --- PRODUCTS (v17: FREE / PRO ₦500 / REGENERATE ₦200 only) ---
   if(path==='/api/products' && method==='GET'){
-    try{
-      const {results}=await env.DB.prepare('SELECT id, slug, name, description, price_kobo, features_json FROM products').all();
-      if(results && results.length) return json({ok:true, products: results.map(p=>({...p, features: p.features_json?JSON.parse(p.features_json):[]}))});
-    }catch(e){}
-    // Fallback: D1 empty or table missing - never show "No packages yet" to buyers
-    return json({ok:true, products:[
-      {id:'prod_basic', slug:'basic', name:'STANDARD', description:'Basic sensitivity profile.', price_kobo:50000, features:[]},
-      {id:'prod_pro', slug:'pro', name:'PRO', description:'Full profile + DPI and HUD guide.', price_kobo:50000, features:[]}
-    ], fallback:true});
+    return json({ok:true, products:Object.values(HEFGE_PRODUCTS)});
   }
   // --- ENGINE (no auth) ---
   if(path==='/api/engine/calculate' && method==='POST'){
-    if((body.tier||'free')!=='free') return json({ok:false, error:'Standard / Pro are locked. Pay to unlock - preview shows FREE only.'}, 403);
+    if((body.tier||'free')!=='free') return json({ok:false, error:'PRO is locked. Pay ₦500 to unlock - preview shows FREE only.'}, 403);
     try{
       const result=calcEngine(body||{}, 'free');
       return json({ok:true, result});
@@ -456,7 +484,7 @@ async function handleApi(request, env, url){
     if(ex) return json({ok:false, error:'Account already exists. Please sign in.'}, 400);
     const id=genId('usr'); const {hash, salt}=await hashPassword(password);
     await env.DB.prepare('INSERT INTO users (id, email, password_hash, password_salt, display_name, created_at) VALUES (?,?,?,?,?,?)').bind(id, email, hash, salt, display_name, new Date().toISOString()).run();
-    const token=await signJWT({user_id:id, id:id, sub:id, email, role:'customer'}, env.JWT_SECRET);
+    await touchUser(env,id); const token=await signJWT({user_id:id, id:id, sub:id, email, role:'customer'}, env.JWT_SECRET);
     return json({ok:true, token, user:{id, email, display_name}});
   }
   // --- AUTH LOGIN ---
@@ -468,13 +496,14 @@ async function handleApi(request, env, url){
     if(!okPass) return json({ok:false, error:'Wrong password.'}, 401);
     // Migrate old hash to new format so next login is fast and consistent
     try{ const {hash:nh, salt:ns}=await hashPassword(password); await env.DB.prepare('UPDATE users SET password_hash=?, password_salt=? WHERE id=?').bind(nh, ns, user.id).run(); }catch{}
-    const token=await signJWT({user_id:user.id, id:user.id, sub:user.id, email:user.email, role:'customer'}, env.JWT_SECRET);
+    await touchUser(env,user.id); const token=await signJWT({user_id:user.id, id:user.id, sub:user.id, email:user.email, role:'customer'}, env.JWT_SECRET);
     return json({ok:true, token, user:{id:user.id, email:user.email, display_name:user.display_name}});
   }
   // --- ME ORDERS ---
   if(path==='/api/me/orders' && method==='GET'){
     const {user}=await getCustomer(request, env, null);
     if(!user) return json({ok:false, error:'Sign in to view orders'}, 401);
+    await touchUser(env,user.id);
     const {results}=await env.DB.prepare('SELECT * FROM orders WHERE user_id=? ORDER BY created_at DESC').bind(user.id).all();
     return json({ok:true, orders: results});
   }
@@ -500,11 +529,11 @@ async function handleApi(request, env, url){
     let res=null;
     try{ res=await env.DB.prepare('SELECT * FROM generated_results WHERE order_id=?').bind(order.id).first(); }catch(e){}
     if(!res){ try{ res=await env.DB.prepare('SELECT * FROM results WHERE order_id=?').bind(order.id).first(); }catch(e){} }
-    const needsRegen = res && (res.engine_version!=='v4.0' || (res.settings_json && JSON.parse(res.settings_json).general>165));
+    const needsRegen = res && order.product_id!=='prod_regenerate' && res.engine_version!=='v4.0';
     if(!res || needsRegen){
       if(needsRegen){ try{ await env.DB.prepare('DELETE FROM generated_results WHERE order_id=?').bind(order.id).run(); }catch(e){} try{ await env.DB.prepare('DELETE FROM results WHERE order_id=?').bind(order.id).run(); }catch(e){} }
       const input=order.device_input_json?JSON.parse(order.device_input_json):{};
-      const settings=calcEngine(input, order.product_id==='prod_pro'?'pro':'standard');
+      const settings=order.product_id==='prod_regenerate'?calcRegenerate(input):calcEngine(input, order.product_id==='prod_pro'?'pro':'standard');
       const rid=genId('res');
       try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v4.0', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v4.0', new Date().toISOString()).run(); }catch(e2){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v4.0', new Date().toISOString()).run(); }catch(e3){} } }
       try{ res=await env.DB.prepare('SELECT * FROM generated_results WHERE order_id=?').bind(order.id).first(); }catch(e){}
@@ -518,14 +547,10 @@ async function handleApi(request, env, url){
   if(path==='/api/orders' && method==='POST'){
     const {user, reason}=await getCustomer(request, env, body.token);
     if(!user) return json({ok:false, error:'Sign in to checkout', debug_reason: reason}, 401);
-    const product_id=body.product_id||'prod_basic';
-    let product=null;
-    try{ product=await env.DB.prepare('SELECT * FROM products WHERE id=?').bind(product_id).first(); }catch(e){}
-    if(!product){
-      // Fallback if D1 products table is empty - use hardcoded Standard/Pro so checkout still works
-      const fb = product_id==='prod_pro' ? {id:'prod_pro', name:'PRO', price_kobo:50000} : {id:'prod_basic', name:'STANDARD', price_kobo:50000};
-      product = fb;
-    }
+    const product_id=body.product_id||'prod_pro';
+    const product=productFor(product_id);
+    if(!product) return json({ok:false, error:'That package was removed. Choose FREE, PRO ₦500, or REGENERATE ₦200.'}, 400);
+    if(product.id==='prod_free') return json({ok:false, error:'FREE needs no payment. Watch 1 ad on Customize to unlock.'}, 400);
     const orderId=genId('ord');
     await env.DB.prepare('INSERT INTO orders (id, user_id, customer_email, product_id, product_name_snapshot, price_kobo, status, device_input_json, created_at) VALUES (?,?,?,?,?,?,?,?,?)').bind(orderId, user.id, user.email, product.id, product.name, product.price_kobo, 'pending', JSON.stringify(body.device_input||{}), new Date().toISOString()).run();
     return json({ok:true, order:{id:orderId, product_name:product.name, product_id:product.id, price_kobo:product.price_kobo, price_naira: product.price_kobo/100, status:'pending'}});
@@ -534,8 +559,14 @@ async function handleApi(request, env, url){
   if(path==='/api/payments/initiate' && method==='POST'){
     const {user}=await getCustomer(request, env, body.token);
     if(!user) return json({ok:false, error:'Sign in to pay'}, 401);
-    const order=await env.DB.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').bind(body.order_id, user.id).first();
+    let order=await env.DB.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').bind(body.order_id, user.id).first();
     if(!order) return json({ok:false, error:'Order not found'}, 404);
+    // v17 price guard: old pending PRO orders saved at ₦1,000 / Standard must charge ₦500 now.
+    const expected=productFor(order.product_id)||HEFGE_PRODUCTS.prod_pro;
+    if(order.product_id!==expected.id || order.price_kobo!==expected.price_kobo){
+      try{ await env.DB.prepare('UPDATE orders SET product_id=?, product_name_snapshot=?, price_kobo=? WHERE id=?').bind(expected.id, expected.name, expected.price_kobo, order.id).run(); }catch(e){}
+      order={...order, product_id:expected.id, product_name_snapshot:expected.name, price_kobo:expected.price_kobo};
+    }
     const secret=getPaystackSecret(env);
     if(!secret) return json({ok:false, error:'Paystack not configured on Worker', reference: order.id});
     const reference='HEFGE-'+order.id+'-'+Date.now();
@@ -549,23 +580,24 @@ async function handleApi(request, env, url){
   if(path==='/api/payments/callback' && method==='GET'){
     const reference=url.searchParams.get('reference')||url.searchParams.get('trxref')||'';
     const secret=getPaystackSecret(env);
-    let verified=false;
+    let verified=false; let paidProduct=''; let paidOrderId='';
     if(secret && reference){
       const r=await fetch('https://api.paystack.co/transaction/verify/'+encodeURIComponent(reference), {headers:{Authorization:'Bearer '+secret}});
       const d=await r.json(); verified = d.status && d.data && d.data.status==='success';
       if(verified){
         let order=null; try{ order=await env.DB.prepare('SELECT * FROM orders WHERE paystack_reference=?').bind(reference).first(); }catch(e){} if(!order && reference.startsWith('HEFGE-')){ const oid=reference.slice(6).replace(/-\d+$/,''); try{ order=await env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(oid).first(); }catch(e){} }
+        if(order){ paidProduct=order.product_id||''; paidOrderId=order.id||''; }
         if(order && order.status!=='paid'){
           await env.DB.prepare('UPDATE orders SET status=? WHERE id=?').bind('paid', order.id).run();
           const input=order.device_input_json?JSON.parse(order.device_input_json):{};
-          const settings=calcEngine(input, order.product_id==='prod_pro'?'pro':'standard');
+          const settings=order.product_id==='prod_regenerate'?calcRegenerate(input):calcEngine(input, order.product_id==='prod_pro'?'pro':'standard');
           const rid=genId('res');
           try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v4.0', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v4.0', new Date().toISOString()).run(); }catch(e2){} }
         }
       }
     }
     const base=env.PUBLIC_URL||'https://freefiresensitivity.hefge.cloud';
-    return Response.redirect(base+'/account.html?payment='+(verified?'success':'failed')+'&reference='+encodeURIComponent(reference), 302);
+    return Response.redirect(base+(paidProduct==='prod_regenerate'?'/regenerate.html':'/account.html')+'?payment='+(verified?'success':'failed')+'&reference='+encodeURIComponent(reference)+(paidOrderId?'&order_id='+encodeURIComponent(paidOrderId):''), 302);
   }
   // --- PAYSTACK WEBHOOK ---
   if(path==='/api/payments/webhook/paystack' && method==='POST'){
@@ -583,7 +615,7 @@ async function handleApi(request, env, url){
           if(order && order.status!=='paid'){
             await env.DB.prepare('UPDATE orders SET status=? WHERE id=?').bind('paid', order.id).run();
             const input=order.device_input_json?JSON.parse(order.device_input_json):{};
-            const settings=calcEngine(input, order.product_id==='prod_pro'?'pro':'standard');
+            const settings=order.product_id==='prod_regenerate'?calcRegenerate(input):calcEngine(input, order.product_id==='prod_pro'?'pro':'standard');
             const rid=genId('res');
             try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v4.0', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v4.0', new Date().toISOString()).run(); }catch(e2){} }
           }
@@ -619,7 +651,10 @@ async function handleApi(request, env, url){
     const today=await env.DB.prepare("SELECT COALESCE(SUM(price_kobo),0) as total FROM orders WHERE status='paid' AND date(created_at)=date('now')").first();
     const cust=await env.DB.prepare('SELECT COUNT(*) as c FROM users').first();
     const recent=await env.DB.prepare('SELECT o.*, u.email as customer_email FROM orders o LEFT JOIN users u ON u.id=o.user_id ORDER BY o.created_at DESC LIMIT 10').all();
-    return json({ok:true, overview:{total_revenue_kobo: rev.total||0, today_revenue_kobo: today.total||0, total_customers: cust.c||0, recent_orders: recent.results, paystack_mode: env.PAYSTACK_MODE||'live', paystack_configured: !!getPaystackSecret(env)}});
+    await ensureUserSeen(env);
+    let usersList=[];
+    try{ const ur=await env.DB.prepare("SELECT u.id,u.email,u.display_name,u.created_at,u.last_seen_at,COUNT(o.id) AS orders_count,SUM(CASE WHEN o.status='paid' THEN 1 ELSE 0 END) AS paid_count,MAX(o.created_at) AS last_order_at FROM users u LEFT JOIN orders o ON o.user_id=u.id GROUP BY u.id ORDER BY COALESCE(u.last_seen_at,u.created_at) DESC LIMIT 100").all(); usersList=ur.results||[]; }catch(e){}
+    return json({ok:true, overview:{total_revenue_kobo: rev.total||0, today_revenue_kobo: today.total||0, total_customers: cust.c||0, recent_orders: recent.results, users: usersList, paystack_mode: env.PAYSTACK_MODE||'live', paystack_configured: !!getPaystackSecret(env)}});
   }
   if(path==='/api/admin/config/payment' && method==='GET'){
     const admin=await getAdmin(request, env);
