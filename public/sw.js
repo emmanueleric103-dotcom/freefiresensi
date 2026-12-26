@@ -1,11 +1,12 @@
-// HEFGE PWA v22 PayPal Buttons retry fix - blur all + 60s - FIX: old SW cached homepage as /account, causing loop back to home.
+// HEFGE PWA v23 PayPal loader fix - blur all + 60s - FIX: old SW cached homepage as /account, causing loop back to home.
 // New version wipes old cache. HTML pages are network-first, never cached as fallback.
-const CACHE='hefge-v22-paypal-retry-fix';
-const SHELL=['/','/index.html','/customize.html','/packages.html','/download.html','/regenerate.html','/adjust.html','/account.html','/styles.css','/app.js?v=22','/manifest.webmanifest','/icon-192.png'];
+const CACHE='hefge-v23-paypal-loader-fix';
+const SHELL=['/','/index.html','/customize.html','/packages.html','/download.html','/regenerate.html','/adjust.html','/account.html','/styles.css','/app.js?v=23','/manifest.webmanifest','/icon-192.png'];
 self.addEventListener('install', e=>{ e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL).catch(()=>{}))); self.skipWaiting(); });
 self.addEventListener('activate', e=>{ e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', e=>{
   const u=new URL(e.request.url);
+  if(u.origin!==self.location.origin) return; // never intercept PayPal/AdSense/etc
   if(u.pathname.startsWith('/api/')){ e.respondWith(fetch(e.request).catch(()=>new Response(JSON.stringify({ok:false,error:'Offline'}),{headers:{'Content-Type':'application/json'}}))); return; }
   if(e.request.method!=='GET'){ return; }
   // Navigation / HTML: network first, never serve cached homepage for another page

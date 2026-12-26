@@ -119,7 +119,7 @@ function esc(s){return String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&l
 async function api(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=getToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON - API not reachable'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error - could not reach HEFGE server. Check internet.'}}; } }
 async function apiAdmin(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=adminToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error'}}; } }
 
-// ===== v22 PAYMENT CHOICE (PayPal Buttons retry fix): Paystack Nigeria / PayPal International =====
+// ===== v23 PAYMENT CHOICE (PayPal loader fix): Paystack Nigeria / PayPal International =====
 const HEFGE_PAYPAL_PRICES={prod_pro:'2.99', prod_regenerate:'1.99'};
 function hefgeOrderUsd(order){ return (order && (order.price_usd || HEFGE_PAYPAL_PRICES[order.product_id])) || ''; }
 async function hefgeStartPaystack(orderId, statusEl){
@@ -133,33 +133,53 @@ async function hefgeStartPaystack(orderId, statusEl){
 }
 let hefgePayPalSdkPromise=null;
 let hefgePayPalButtonsInstance=null;
-function hefgeWaitForPayPalButtons(namespace){
+function hefgePayPalSdkReady(){
+  if(window.paypal && typeof window.paypal.Buttons==='function') return window.paypal;
+  if(window.hefgePayPal && typeof window.hefgePayPal.Buttons==='function') return window.hefgePayPal;
+  return null;
+}
+function hefgePayPalLoadState(){
+  const p=window.paypal, h=window.hefgePayPal;
+  return 'paypal='+(p?(typeof p.Buttons==='function'?'buttons-ready':'no-buttons'):'missing')+', hefgePayPal='+(h?(typeof h.Buttons==='function'?'buttons-ready':'no-buttons'):'missing');
+}
+function hefgeWaitForPayPalButtons(){
   return new Promise((resolve,reject)=>{
     const started=Date.now();
     const tick=()=>{
-      const sdk=window[namespace];
-      if(sdk && typeof sdk.Buttons==='function') return resolve(sdk);
-      if(Date.now()-started>=15000) return reject(new Error('PayPal button did not finish loading. Tap PAY WITH PAYPAL again.'));
+      const sdk=hefgePayPalSdkReady();
+      if(sdk) return resolve(sdk);
+      if(Date.now()-started>=15000) return reject(new Error('PayPal button did not finish loading ('+hefgePayPalLoadState()+'). Tap TRY PAYPAL AGAIN.'));
       setTimeout(tick,100);
     };
     tick();
   });
 }
 function hefgeLoadPayPalSdk(clientId){
-  if(window.hefgePayPal && typeof window.hefgePayPal.Buttons==='function') return Promise.resolve(window.hefgePayPal);
-  if(window.paypal && typeof window.paypal.Buttons==='function') return Promise.resolve(window.paypal);
+  const ready=hefgePayPalSdkReady();
+  if(ready) return Promise.resolve(ready);
   if(hefgePayPalSdkPromise) return hefgePayPalSdkPromise;
   hefgePayPalSdkPromise=(async()=>{
-    const sc=document.createElement('script');
-    sc.src='https://www.paypal.com/sdk/js?client-id='+encodeURIComponent(clientId)+'&currency=USD&intent=capture&components=buttons&disable-funding=paylater,venmo';
-    sc.dataset.namespace='hefgePayPal';
-    sc.async=true;
-    await new Promise((resolve,reject)=>{
-      sc.onload=resolve;
-      sc.onerror=()=>reject(new Error('Could not load PayPal. Check internet and tap PAY WITH PAYPAL again.'));
-      document.head.appendChild(sc);
-    });
-    return hefgeWaitForPayPalButtons('hefgePayPal');
+    let sc=document.querySelector('script[data-hefge-paypal-sdk="1"]');
+    if(!sc){
+      sc=document.createElement('script');
+      sc.dataset.hefgePaypalSdk='1';
+      sc.src='https://www.paypal.com/sdk/js?client-id='+encodeURIComponent(clientId)+'&currency=USD&intent=capture&components=buttons&disable-funding=paylater,venmo';
+      sc.async=true;
+      await new Promise((resolve,reject)=>{
+        sc.onload=resolve;
+        sc.onerror=()=>{ sc.remove(); reject(new Error('Could not load PayPal. Check internet and tap TRY PAYPAL AGAIN.')); };
+        document.head.appendChild(sc);
+      });
+    }
+    try{
+      return await hefgeWaitForPayPalButtons();
+    }catch(e){
+      // Remove the incomplete SDK script so the next tap loads completely fresh
+      // instead of stacking a second SDK copy on the same page.
+      const old=document.querySelector('script[data-hefge-paypal-sdk="1"]');
+      if(old) old.remove();
+      throw e;
+    }
   })().catch(err=>{ hefgePayPalSdkPromise=null; throw err; });
   return hefgePayPalSdkPromise;
 }
