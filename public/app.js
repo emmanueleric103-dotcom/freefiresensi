@@ -119,7 +119,7 @@ function esc(s){return String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&l
 async function api(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=getToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON - API not reachable'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error - could not reach HEFGE server. Check internet.'}}; } }
 async function apiAdmin(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=adminToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error'}}; } }
 
-// ===== v21 PAYMENT CHOICE: Paystack Nigeria / PayPal International =====
+// ===== v22 PAYMENT CHOICE (PayPal Buttons retry fix): Paystack Nigeria / PayPal International =====
 const HEFGE_PAYPAL_PRICES={prod_pro:'2.99', prod_regenerate:'1.99'};
 function hefgeOrderUsd(order){ return (order && (order.price_usd || HEFGE_PAYPAL_PRICES[order.product_id])) || ''; }
 async function hefgeStartPaystack(orderId, statusEl){
@@ -132,29 +132,50 @@ async function hefgeStartPaystack(orderId, statusEl){
   }catch(e){ if(statusEl) statusEl.textContent='Network error starting Paystack. Try again.'; }
 }
 let hefgePayPalSdkPromise=null;
+let hefgePayPalButtonsInstance=null;
+function hefgeWaitForPayPalButtons(namespace){
+  return new Promise((resolve,reject)=>{
+    const started=Date.now();
+    const tick=()=>{
+      const sdk=window[namespace];
+      if(sdk && typeof sdk.Buttons==='function') return resolve(sdk);
+      if(Date.now()-started>=15000) return reject(new Error('PayPal button did not finish loading. Tap PAY WITH PAYPAL again.'));
+      setTimeout(tick,100);
+    };
+    tick();
+  });
+}
 function hefgeLoadPayPalSdk(clientId){
-  if(window.paypal && window.paypal.Buttons) return Promise.resolve(window.paypal);
+  if(window.hefgePayPal && typeof window.hefgePayPal.Buttons==='function') return Promise.resolve(window.hefgePayPal);
+  if(window.paypal && typeof window.paypal.Buttons==='function') return Promise.resolve(window.paypal);
   if(hefgePayPalSdkPromise) return hefgePayPalSdkPromise;
-  hefgePayPalSdkPromise=new Promise((resolve,reject)=>{
+  hefgePayPalSdkPromise=(async()=>{
     const sc=document.createElement('script');
     sc.src='https://www.paypal.com/sdk/js?client-id='+encodeURIComponent(clientId)+'&currency=USD&intent=capture&components=buttons&disable-funding=paylater,venmo';
-    sc.onload=()=>window.paypal?resolve(window.paypal):reject(new Error('PayPal SDK did not load'));
-    sc.onerror=()=>{ hefgePayPalSdkPromise=null; reject(new Error('Could not load PayPal. Check internet.')); };
-    document.head.appendChild(sc);
-  });
+    sc.dataset.namespace='hefgePayPal';
+    sc.async=true;
+    await new Promise((resolve,reject)=>{
+      sc.onload=resolve;
+      sc.onerror=()=>reject(new Error('Could not load PayPal. Check internet and tap PAY WITH PAYPAL again.'));
+      document.head.appendChild(sc);
+    });
+    return hefgeWaitForPayPalButtons('hefgePayPal');
+  })().catch(err=>{ hefgePayPalSdkPromise=null; throw err; });
   return hefgePayPalSdkPromise;
 }
-window.hefgeStartPayPal=async function(orderId, containerId, statusId){
-  const box=document.getElementById(containerId), status=document.getElementById(statusId);
+window.hefgeStartPayPal=async function(orderId, containerId, statusId, choiceId){
+  const box=document.getElementById(containerId), status=document.getElementById(statusId), choice=choiceId?document.getElementById(choiceId):null;
   if(!box) return;
   if(status) status.textContent='Loading secure PayPal checkout…';
   box.innerHTML='';
   try{
     const cfg=await api('/api/payments/paypal/config');
-    if(!cfg.data.ok || !cfg.data.client_id){ if(status) status.textContent=cfg.data.error||'PayPal not configured yet. Use Paystack for now.'; return; }
-    const paypal=await hefgeLoadPayPalSdk(cfg.data.client_id);
-    if(status) status.textContent='Tap PayPal below. Price is set by HEFGE server in USD.';
-    await paypal.Buttons({
+    if(!cfg.data.ok || !cfg.data.client_id){ if(status) status.textContent=cfg.data.error||'PayPal not configured yet. Use Paystack for now.'; if(choice) choice.style.display=''; return; }
+    const paypalSdk=await hefgeLoadPayPalSdk(cfg.data.client_id);
+    if(!paypalSdk || typeof paypalSdk.Buttons!=='function') throw new Error('PayPal button did not finish loading. Tap PAY WITH PAYPAL again.');
+    if(hefgePayPalButtonsInstance && typeof hefgePayPalButtonsInstance.close==='function'){ try{ await hefgePayPalButtonsInstance.close(); }catch(e){} hefgePayPalButtonsInstance=null; }
+    box.innerHTML='';
+    hefgePayPalButtonsInstance=paypalSdk.Buttons({
       style:{layout:'vertical', shape:'rect', label:'paypal'},
       createOrder: async()=>{
         if(status) status.textContent='Creating PayPal order…';
@@ -171,8 +192,10 @@ window.hefgeStartPayPal=async function(orderId, containerId, statusId){
       },
       onCancel: ()=>{ if(status) status.textContent='PayPal cancelled. Nothing charged. You can try again or use Paystack.'; },
       onError: (err)=>{ if(status) status.textContent='PayPal error. Nothing unlocked. Try again, or use Paystack if you are in Nigeria.'; }
-    }).render(box);
-  }catch(e){ if(status) status.textContent=(e&&e.message)||'PayPal could not load. Try again or use Paystack.'; }
+    });
+    await hefgePayPalButtonsInstance.render(box);
+    if(status) status.textContent='Tap PayPal below. Price is set by HEFGE server in USD.';
+  }catch(e){ hefgePayPalSdkPromise=null; if(choice){ choice.style.display=''; choice.textContent='TRY PAYPAL AGAIN \u2192'; } if(status) status.textContent=((e&&e.message)||'PayPal could not load. Tap TRY PAYPAL AGAIN or use Paystack.').replace('paypal.Buttons is not a function','PayPal button did not finish loading. Tap TRY PAYPAL AGAIN.'); }
 };
 window.hefgeShowPaymentChoice=function(order, containerId){
   const box=document.getElementById(containerId); if(!box || !order) return;
@@ -188,7 +211,7 @@ window.hefgeShowPaymentChoice=function(order, containerId){
     </div><p id="payChoiceStatus-${safe}" class="muted small" style="margin-top:10px"></p></div>`;
   const status=document.getElementById('payChoiceStatus-'+safe);
   document.getElementById('paystackChoice-'+safe).onclick=()=>hefgeStartPaystack(order.id, status);
-  document.getElementById('paypalChoice-'+safe).onclick=(e)=>{ e.currentTarget.style.display='none'; window.hefgeStartPayPal(order.id, 'paypalButtons-'+safe, 'payChoiceStatus-'+safe); };
+  document.getElementById('paypalChoice-'+safe).onclick=(e)=>{ e.currentTarget.style.display='none'; window.hefgeStartPayPal(order.id, 'paypalButtons-'+safe, 'payChoiceStatus-'+safe, 'paypalChoice-'+safe); };
   box.scrollIntoView({behavior:'smooth'});
 };
 async function hefgeCompleteOrder(orderId, btn, productId, priceKobo){
