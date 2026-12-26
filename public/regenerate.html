@@ -41,8 +41,8 @@
 <p class="muted">New numbers stay blurred until you unlock. That is how we protect the work — same as Free/Pro.</p>
 <div class="grid cols2">
 <div class="panel featured"><span class="badge green">REGENERATE</span><h3 style="margin:8px 0 2px">PAY ₦200 / $1.99 — UNLOCK NOW</h3>
-<p class="muted small">Nigeria: ₦200 with Paystack. International: $1.99 USD with PayPal. Result saved in My Account forever.</p>
-<button class="btn full" id="payBtn" type="button">PAY ₦200 WITH PAYSTACK →</button><button class="btn btn-outline full" id="paypalBtn" type="button" style="margin-top:10px">PAY $1.99 WITH PAYPAL →</button><div id="paypalButtons" style="margin-top:12px"></div><p id="payStatus" class="muted small"></p><p id="paypalStatus" class="muted small"></p></div>
+<p class="muted small">Nigeria: ₦200 with Paystack. International: $1.99 USD with PayPal balance or card through PayPal. Result saved in My Account forever.</p>
+<button class="btn full" id="payBtn" type="button">PAY ₦200 WITH PAYSTACK →</button><div id="paypalButtons" style="margin-top:12px;min-height:110px"><p class="muted small" style="margin:0">Loading PayPal / Card options…</p></div><p id="payStatus" class="muted small"></p><p id="paypalStatus" class="muted small"></p></div>
 <div class="panel"><span class="badge">PRO USERS</span><h3 style="margin:8px 0 2px">USE 1 FREE PRO ADJUST</h3>
 <p class="muted small">You already paid Pro ₦500. Use 1 of your 5 adjusts — no new payment.</p>
 <label>Your paid PRO order <select id="proOrderSel"><option value="">Sign in to load your PRO orders…</option></select></label>
@@ -59,7 +59,7 @@
 <p class="muted small">Test in Training Ground for 3 games. Do not change DPI and in-game at the same time. Still wrong? <a href="/adjust.html" style="color:var(--cyan)">Adjust again →</a></p></div></section>
 </main>
 <footer class="footer"><div class="wrap footer-grid"><div><div class="logo" style="color:#fff">HEFGE<span>SENSITIVITY LAB &middot; 2080</span></div><p>Free Fire sensitivity settings, calibrated for your phone model, DPI and play style.</p><p class="muted small">FREE (Watch 1 Ad) &middot; Pro ₦500 &middot; Regenerate ₦200 &middot; Pay once. Paystack Nigeria · PayPal International.</p><p class="muted small">HEFGE Sensitivity Lab is an independent calibration service. It is not affiliated with or endorsed by Garena. Free Fire is a trademark of Garena.</p></div><div><h4>SHOP</h4><a href="/packages.html">FREE &mdash; Watch 1 Ad</a><a href="/packages.html">Pro &mdash; ₦500</a><a href="/customize.html">Customize</a><a href="/free-fire-sensitivity-calculator.html">Sensitivity Calculator</a></div><div><h4>GUIDES</h4><a href="/free-fire-sensitivity-guide.html">Sensitivity Guide</a><a href="/best-free-fire-sensitivity-android.html">Best Sensitivity for Android</a><a href="/free-fire-headshot-settings.html">Headshot Settings</a><a href="/free-fire-sensitivity-4gb-ram-headshot.html">4GB RAM Headshot</a><a href="/free-fire-sensitivity-infinix-hot.html">Infinix HOT Sensitivity</a><a href="/about.html">About HEFGE</a></div><div><h4>ACCOUNT</h4><a href="/login.html">Sign in</a><a href="/register.html">Create account</a><a href="/account.html">My Account</a></div><div><h4>SYSTEM</h4><a href="/faq.html">FAQ</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></div></div><div class="wrap footer-bottom"><span>HEFGE SENSITIVITY LAB &middot; 2080</span><span>Sensitivity improves control. It does not guarantee headshots. No card details stored by HEFGE.</span></div></footer><nav class="bottomnav"><a href="/" data-nav="home">HOME</a><a href="/packages.html" data-nav="packages">PACKAGES</a><a href="/customize.html" data-nav="customize">CUSTOMIZE</a><a href="/regenerate.html" data-nav="regenerate">REGEN</a><a href="/account.html" data-nav="account">ACCOUNT</a></nav>
-<script src="/app.js?v=24"></script>
+<script src="/app.js?v=26"></script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
@@ -113,14 +113,14 @@ $('payBtn').onclick=async()=>{ if(!picked||!adjusted){ alert('Preview first.'); 
     if(p.data.ok&&p.data.checkout_url){ location.href=p.data.checkout_url; return; }
     $('payStatus').textContent=(p.data.error||'Paystack not connected yet.')+' Order saved in My Account — complete payment there.'; $('payBtn').disabled=false;
   }catch(e){ $('payStatus').textContent=(e&&e.message)||'Network error. Check internet and try again.'; $('payBtn').disabled=false; } };
-$('paypalBtn').onclick=async()=>{ if(!picked||!adjusted){ alert('Preview first.'); return; }
-  if(regenNeedLogin()) return;
-  $('paypalStatus').textContent='Creating your $1.99 PayPal order…'; $('paypalBtn').disabled=true;
-  try{ const order=await createRegenOrder('paypalStatus');
-    if(typeof window.hefgeStartPayPal!=='function'){ $('paypalStatus').textContent='PayPal loader missing. Refresh page, or complete payment in My Account.'; $('paypalBtn').disabled=false; return; }
-    $('paypalBtn').style.display='none';
-    await window.hefgeStartPayPal(order.id,'paypalButtons','paypalStatus','paypalBtn');
-  }catch(e){ $('paypalStatus').textContent=(e&&e.message)||'Network error. Check internet and try again.'; $('paypalBtn').disabled=false; } };
+if(tok()){
+  window.hefgeRenderPayPalButtons(null,'paypalButtons','paypalStatus',{
+    validate:()=>{ if(!picked||!adjusted){ alert('Preview first.'); return false; } return !regenNeedLogin(); },
+    getOrderId:async()=>{ const order=await createRegenOrder('paypalStatus'); return order.id; }
+  });
+}else{
+  $('paypalButtons').innerHTML='<p class="muted small" style="margin:0 0 10px">Sign in to see PayPal / Card options here.</p><a class="btn btn-outline full" href="/login.html?return=%2Fregenerate.html">SIGN IN FOR PAYPAL / CARD</a>';
+}
 async function loadProOrders(){ const sel=$('proOrderSel'); if(!tok()){ sel.innerHTML='<option value="">Sign in to load your PRO orders…</option>'; return; }
   try{ const r=await api('/api/me/orders'); const pros=(r.data.orders||[]).filter(o=>o.product_id==='prod_pro'&&o.status==='paid');
     sel.innerHTML=pros.length?pros.map(o=>'<option value="'+o.id+'">PRO · '+String(o.created_at||'').slice(0,10)+' · '+o.id+'</option>').join(''):'<option value="">No paid PRO order on this account</option>';

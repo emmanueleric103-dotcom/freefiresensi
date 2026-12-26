@@ -1,4 +1,4 @@
-// HEFGE Sensitivity Lab - Worker v24 PAYPAL REDIRECT + PAYSTACK
+// HEFGE Sensitivity Lab - Worker v26 PAYPAL BUTTONS BACK + PAYSTACK
 // FIX: login and /api/orders now use ONE token format. Old tokens with id / user_id / sub all accepted.
 // Exp accepted in seconds OR milliseconds. No D1 wipe. No auto-migrate.
 const HEFGE_APP_VERSION='1.2.0'; const HEFGE_APP_BUILD=12; const HEFGE_MIN_VERSION='1.0.0'; const HEFGE_APK_URL='https://github.com/emmanueleric103-dotcom/freefiresensi/releases/latest/download/hefge-debug.apk'; const HEFGE_CHANGELOG=['Real native scan - now reads your real phone model, screen inches, RAM, refresh rate','Permission sheet before scan - you approve before we read your phone','Compound engine v5 - per-user, per-phone sensitivity, never the same','Pro > Standard > Free - Pro gets full hardware + drag + fine tuning','Download page + outdated warning in app','REGENERATE ₦200 - fix old sensitivity that stopped working','PRO is ₦500 only - Standard removed','PayPal international checkout - PRO $2.99 / REGENERATE $1.99'];
@@ -714,6 +714,15 @@ async function handleApi(request, env, url){
       order={...order, product_name_snapshot:product.name, price_kobo:product.price_kobo};
     }
     const base=env.PUBLIC_URL||'https://freefiresensitivity.hefge.cloud';
+    const ppMode=String(body.paypal_mode||body.landing_page||'').toLowerCase();
+    const landingPage=(ppMode==='card'||ppMode==='guest'||ppMode==='guest_checkout') ? 'GUEST_CHECKOUT' : 'LOGIN';
+    const checkoutType=(body.checkout_type==='sdk') ? 'sdk' : 'redirect';
+    const expCtx={brand_name:'HEFGE Sensitivity Lab', shipping_preference:'NO_SHIPPING', user_action:'PAY_NOW',
+      return_url:base+(product.id==='prod_regenerate'?'/regenerate.html':'/account.html')+'?paypal_return=1&order_id='+encodeURIComponent(order.id),
+      cancel_url:base+(product.id==='prod_regenerate'?'/regenerate.html':'/account.html')+'?paypal_cancel=1&order_id='+encodeURIComponent(order.id)};
+    // SDK Buttons: buyer already chose PayPal (yellow) or Card (black) on HEFGE page.
+    // Do NOT force landing_page there. Redirect fallback only: force LOGIN or GUEST_CHECKOUT.
+    if(checkoutType!=='sdk') expCtx.landing_page=landingPage;
     let created;
     try{
       created=await paypalApi(env, '/v2/checkout/orders', {method:'POST', requestId:'hefge-create-'+order.id+'-'+Date.now(), data:{
@@ -725,9 +734,7 @@ async function handleApi(request, env, url){
           description:'HEFGE '+product.name+' Free Fire sensitivity profile',
           amount:{currency_code:'USD', value:product.price_usd}
         }],
-        payment_source:{paypal:{experience_context:{brand_name:'HEFGE Sensitivity Lab', shipping_preference:'NO_SHIPPING', user_action:'PAY_NOW',
-          return_url:base+(product.id==='prod_regenerate'?'/regenerate.html':'/account.html')+'?paypal_return=1&order_id='+encodeURIComponent(order.id),
-          cancel_url:base+(product.id==='prod_regenerate'?'/regenerate.html':'/account.html')+'?paypal_cancel=1&order_id='+encodeURIComponent(order.id)}}}
+        payment_source:{paypal:{experience_context:expCtx}}
       }});
     }catch(e){ return json({ok:false, error:'PayPal connection failed: '+e.message}, 502); }
     if(!created.ok || !created.data.id) return json({ok:false, error:paypalError(created.data,'PayPal could not create checkout')}, 400);
@@ -737,7 +744,7 @@ async function handleApi(request, env, url){
     const ppApprove=ppLinks.find(l=>l && (l.rel==='approve' || l.rel==='payer-action'));
     const approveUrl=(ppApprove && ppApprove.href) ? ppApprove.href : '';
     if(!approveUrl) return json({ok:false, error:'PayPal created the order but gave no approval link ('+ppLinks.map(l=>l.rel).join(', ')+'). Tap TRY PAYPAL AGAIN or use Paystack.', paypal_order_id:created.data.id}, 502);
-    return json({ok:true, paypal_order_id:created.data.id, approve_url:approveUrl, env:paypalEnvName(env), currency:'USD', amount:product.price_usd, order_id:order.id});
+    return json({ok:true, paypal_order_id:created.data.id, approve_url:approveUrl, landing_page:landingPage, env:paypalEnvName(env), currency:'USD', amount:product.price_usd, order_id:order.id});
   }
   // --- PAYPAL CAPTURE (server captures + verifies before unlock; idempotent) ---
   if(path==='/api/payments/paypal/capture' && method==='POST'){

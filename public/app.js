@@ -119,7 +119,7 @@ function esc(s){return String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&l
 async function api(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=getToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON - API not reachable'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error - could not reach HEFGE server. Check internet.'}}; } }
 async function apiAdmin(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=adminToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error'}}; } }
 
-// ===== v24 PAYMENT CHOICE (PayPal server redirect, no SDK Buttons): Paystack Nigeria / PayPal International =====
+// ===== v26 PAYMENT CHOICE (PayPal Buttons: yellow PayPal + black Debit or Credit Card): Paystack Nigeria / PayPal International =====
 const HEFGE_PAYPAL_PRICES={prod_pro:'2.99', prod_regenerate:'1.99'};
 function hefgeOrderUsd(order){ return (order && (order.price_usd || HEFGE_PAYPAL_PRICES[order.product_id])) || ''; }
 async function hefgeStartPaystack(orderId, statusEl){
@@ -136,24 +136,140 @@ function hefgePayPalBanner(msg){
   if(!b){ b=document.createElement('div'); b.id='hefgePayPalBanner'; b.style.cssText='position:fixed;left:12px;right:12px;top:12px;z-index:99999;background:#0A1120;border:1px solid #00FF88;color:#fff;padding:14px;border-radius:10px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.5)'; document.body.appendChild(b); }
   b.textContent=msg; return b;
 }
-window.hefgeStartPayPal=async function(orderId, containerId, statusId, choiceId){
-  const status=statusId?document.getElementById(statusId):null;
-  const choice=choiceId?document.getElementById(choiceId):null;
-  if(choice){ choice.style.display=''; choice.disabled=true; choice.textContent='OPENING PAYPAL\u2026'; }
-  if(status) status.textContent='Creating secure PayPal checkout\u2026';
+let hefgePayPalSdkPromise=null;
+let hefgePayPalConfigPromise=null;
+const hefgePayPalInstances={};
+function hefgePayPalReady(namespace){
+  const sdk=window[namespace||'paypal'];
+  return (sdk && typeof sdk.Buttons==='function') ? sdk : null;
+}
+function hefgeWaitPayPalButtons(namespace, timeoutMs){
+  return new Promise((resolve,reject)=>{
+    const started=Date.now();
+    const tick=()=>{
+      const sdk=hefgePayPalReady(namespace);
+      if(sdk) return resolve(sdk);
+      if(Date.now()-started>=(timeoutMs||12000)) return reject(new Error('PayPal options did not finish loading.'));
+      setTimeout(tick,100);
+    };
+    tick();
+  });
+}
+async function hefgeLoadPayPalSdkOnce(clientId, namespace){
+  const ready=hefgePayPalReady(namespace);
+  if(ready) return ready;
+  const sc=document.createElement('script');
+  sc.src='https://www.paypal.com/sdk/js?client-id='+encodeURIComponent(clientId)+'&currency=USD&intent=capture&components=buttons&enable-funding=card&disable-funding=paylater,venmo';
+  sc.async=true;
+  if(namespace && namespace!=='paypal') sc.dataset.namespace=namespace;
+  await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(new Error('PayPal options took too long to load. Check internet.')),20000);
+    sc.onload=()=>{ clearTimeout(timer); resolve(); };
+    sc.onerror=()=>{ clearTimeout(timer); reject(new Error('Could not load PayPal options. Check internet.')); };
+    document.head.appendChild(sc);
+  });
+  return hefgeWaitPayPalButtons(namespace,12000);
+}
+function hefgeLoadPayPalSdk(clientId){
+  const ready=hefgePayPalReady('paypal')||hefgePayPalReady('hefgePayPal');
+  if(ready) return Promise.resolve(ready);
+  if(hefgePayPalSdkPromise) return hefgePayPalSdkPromise;
+  hefgePayPalSdkPromise=(async()=>{
+    try{ return await hefgeLoadPayPalSdkOnce(clientId,'paypal'); }
+    catch(e1){ return await hefgeLoadPayPalSdkOnce(clientId,'hefgePayPal'); }
+  })().catch(err=>{ hefgePayPalSdkPromise=null; throw err; });
+  return hefgePayPalSdkPromise;
+}
+function hefgeLoadPayPalConfig(){
+  if(hefgePayPalConfigPromise) return hefgePayPalConfigPromise;
+  hefgePayPalConfigPromise=(async()=>{
+    const cfg=await api('/api/payments/paypal/config');
+    if(!cfg.data || !cfg.data.ok || !cfg.data.client_id) throw new Error((cfg.data&&cfg.data.error)||'PayPal not configured yet. Use Paystack for now.');
+    return cfg.data;
+  })().catch(err=>{ hefgePayPalConfigPromise=null; throw err; });
+  return hefgePayPalConfigPromise;
+}
+async function hefgePayPalRedirectFallback(orderId, getOrderId, validate, status, mode, btn, otherBtn){
+  if(validate && !validate()) return;
+  [btn,otherBtn].forEach(b=>{ if(b) b.disabled=true; });
+  if(status) status.textContent='Opening '+(mode==='card'?'card':'PayPal')+' checkout\u2026';
   try{
-    const r=await api('/api/payments/paypal/create',{method:'POST', body:JSON.stringify({order_id:orderId})});
-    if(r.data && r.data.ok && r.data.approve_url){
-      if(status) status.textContent='Opening PayPal for $'+r.data.amount+' USD. Approve there, then you will return to HEFGE for verification.';
-      location.href=r.data.approve_url;
-      return;
+    const hefgeOrderId=getOrderId ? await getOrderId() : orderId;
+    const r=await api('/api/payments/paypal/create',{method:'POST', body:JSON.stringify({order_id:hefgeOrderId, paypal_mode:mode, checkout_type:'redirect'})});
+    if(r.data && r.data.ok && r.data.approve_url){ location.href=r.data.approve_url; return; }
+    if(status) status.textContent=(r.data&&r.data.error)||'Checkout could not start. Try again or use Paystack.';
+  }catch(e){ if(status) status.textContent=(e&&e.message)||'Network error starting checkout. Try again.'; }
+  [btn,otherBtn].forEach(b=>{ if(b) b.disabled=false; });
+}
+window.hefgeRenderPayPalButtons=async function(orderId, containerId, statusId, opts){
+  opts=opts||{};
+  const box=document.getElementById(containerId);
+  const status=statusId?document.getElementById(statusId):null;
+  if(!box) return false;
+  let lastOrderId=orderId||null;
+  box.innerHTML='<p class="muted small" style="margin:0">Loading PayPal / Card options\u2026</p>';
+  if(status) status.textContent='Loading PayPal / Card options\u2026';
+  try{
+    const cfg=await hefgeLoadPayPalConfig();
+    const sdk=await hefgeLoadPayPalSdk(cfg.client_id);
+    if(hefgePayPalInstances[containerId] && typeof hefgePayPalInstances[containerId].close==='function'){
+      try{ await hefgePayPalInstances[containerId].close(); }catch(e){}
+      delete hefgePayPalInstances[containerId];
     }
-    if(status) status.textContent=(r.data&&r.data.error)||'PayPal could not create checkout. Tap TRY PAYPAL AGAIN or use Paystack.';
+    box.innerHTML='';
+    const buttons=sdk.Buttons({
+      style:{layout:'vertical', color:'gold', shape:'rect', label:'paypal'},
+      onClick:(data,actions)=>{
+        if(opts.validate && !opts.validate()) return actions.reject();
+        return actions.resolve();
+      },
+      createOrder:async(data)=>{
+        if(status) status.textContent='Creating PayPal order\u2026';
+        lastOrderId=opts.getOrderId ? await opts.getOrderId() : orderId;
+        const r=await api('/api/payments/paypal/create',{method:'POST', body:JSON.stringify({order_id:lastOrderId, checkout_type:'sdk', funding_source:(data&&data.fundingSource)||''})});
+        if(!r.data || !r.data.ok || !r.data.paypal_order_id){
+          if(status) status.textContent=(r.data&&r.data.error)||'PayPal could not create checkout.';
+          throw new Error((r.data&&r.data.error)||'PayPal create failed');
+        }
+        if(status) status.textContent='PayPal order ready: $'+r.data.amount+' USD. Approve in PayPal window.';
+        return r.data.paypal_order_id;
+      },
+      onApprove:async(data)=>{
+        if(status) status.textContent='Payment approved. Verifying with PayPal server\u2026 Do not close.';
+        const r=await api('/api/payments/paypal/capture',{method:'POST', body:JSON.stringify({order_id:lastOrderId||orderId, paypal_order_id:data.orderID})});
+        if(r.data && r.data.ok){
+          if(status) status.textContent='PAYMENT VERIFIED. Opening your settings\u2026';
+          location.href=r.data.redirect_url||'/account.html?payment=success&provider=paypal&order_id='+encodeURIComponent(lastOrderId||orderId);
+          return;
+        }
+        if(status) status.textContent=(r.data&&r.data.error)||'PayPal verification failed. If money left your account, open My Account or contact HEFGE with your PayPal receipt.';
+      },
+      onCancel:()=>{ if(status) status.textContent='Cancelled. Nothing charged. Tap PayPal or Debit or Credit Card again, or use Paystack.'; },
+      onError:()=>{ if(status) status.textContent='PayPal error. Nothing unlocked. Tap the option again, or use Paystack if you are in Nigeria.'; }
+    });
+    if(typeof buttons.isEligible==='function' && !buttons.isEligible()) throw new Error('PayPal options are not available for this buyer right now.');
+    hefgePayPalInstances[containerId]=buttons;
+    await buttons.render(box);
+    if(status) status.textContent='Tap PayPal or Debit or Credit Card below. Price is set by HEFGE server in USD.';
+    return true;
   }catch(e){
-    if(status) status.textContent='Network error starting PayPal. Tap TRY PAYPAL AGAIN or use Paystack.';
+    hefgePayPalSdkPromise=null;
+    const msg=(e&&e.message)||'PayPal options could not load.';
+    box.innerHTML='<p class="muted small" style="margin:0 0 10px">'+esc(msg)+' Tap TRY AGAIN, or use backup checkout below.</p>'
+      +'<button class="btn btn-outline full" type="button" id="'+containerId+'-retry">TRY LOADING OPTIONS AGAIN</button>'
+      +'<button class="btn full" type="button" id="'+containerId+'-fb-paypal" style="margin-top:10px">BACKUP: PAY WITH PAYPAL</button>'
+      +'<button class="btn btn-outline full" type="button" id="'+containerId+'-fb-card" style="margin-top:10px">BACKUP: PAY WITH CARD</button>';
+    if(status) status.textContent=msg;
+    const retry=document.getElementById(containerId+'-retry');
+    const fbPaypal=document.getElementById(containerId+'-fb-paypal');
+    const fbCard=document.getElementById(containerId+'-fb-card');
+    if(retry) retry.onclick=()=>window.hefgeRenderPayPalButtons(orderId, containerId, statusId, opts);
+    if(fbPaypal) fbPaypal.onclick=()=>hefgePayPalRedirectFallback(orderId, opts.getOrderId, opts.validate, status, 'paypal', fbPaypal, fbCard);
+    if(fbCard) fbCard.onclick=()=>hefgePayPalRedirectFallback(orderId, opts.getOrderId, opts.validate, status, 'card', fbCard, fbPaypal);
+    return false;
   }
-  if(choice){ choice.disabled=false; choice.style.display=''; choice.textContent='TRY PAYPAL AGAIN \u2192'; }
 };
+window.hefgeStartPayPal=window.hefgeRenderPayPalButtons;
 async function hefgeHandlePayPalReturn(){
   const params=new URLSearchParams(location.search);
   if(params.get('paypal_cancel')){
@@ -186,11 +302,11 @@ window.hefgeShowPaymentChoice=function(order, containerId){
     <p class="muted small">Order ${esc(order.id)}. Pick where you are paying from. Settings unlock only after server verification.</p>
     <div class="grid cols2" style="margin-top:12px">
       <div class="panel"><span class="badge">NIGERIA</span><h3 style="margin:8px 0 2px">₦${ngn} — PAYSTACK</h3><p class="muted small">Card, bank transfer or USSD.</p><button class="btn full" id="paystackChoice-${safe}" type="button">PAY ₦${ngn} WITH PAYSTACK →</button></div>
-      <div class="panel featured"><span class="badge green">INTERNATIONAL</span><h3 style="margin:8px 0 2px">$${usd} USD — PAYPAL</h3><p class="muted small">PayPal balance or card through PayPal.</p><button class="btn full" id="paypalChoice-${safe}" type="button">PAY $${usd} WITH PAYPAL →</button><div id="paypalButtons-${safe}" style="margin-top:12px"></div></div>
+      <div class="panel featured"><span class="badge green">INTERNATIONAL</span><h3 style="margin:8px 0 2px">$${usd} USD — PAYPAL</h3><p class="muted small">PayPal balance or card through PayPal.</p><div id="paypalButtons-${safe}" style="margin-top:12px;min-height:110px"><p class="muted small" style="margin:0">Loading PayPal / Card options…</p></div></div>
     </div><p id="payChoiceStatus-${safe}" class="muted small" style="margin-top:10px"></p></div>`;
   const status=document.getElementById('payChoiceStatus-'+safe);
   document.getElementById('paystackChoice-'+safe).onclick=()=>hefgeStartPaystack(order.id, status);
-  document.getElementById('paypalChoice-'+safe).onclick=(e)=>{ e.currentTarget.style.display='none'; window.hefgeStartPayPal(order.id, 'paypalButtons-'+safe, 'payChoiceStatus-'+safe, 'paypalChoice-'+safe); };
+  window.hefgeRenderPayPalButtons(order.id, 'paypalButtons-'+safe, 'payChoiceStatus-'+safe);
   box.scrollIntoView({behavior:'smooth'});
 };
 async function hefgeCompleteOrder(orderId, btn, productId, priceKobo){
