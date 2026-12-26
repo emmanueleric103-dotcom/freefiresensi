@@ -4,6 +4,7 @@ Disallow: /login
 Disallow: /register
 Disallow: /account
 Disallow: /admin
+Disallow: /adjust
 Disallow: /api/
 Disallow: /*?*
 Allow: /free-fire-sensitivity-calculator
@@ -14,10 +15,9 @@ Allow: /free-fire-sensitivity-4gb-ram-headshot
 Allow: /free-fire-sensitivity-infinix-hot
 Allow: /customize
 Allow: /packages
+Allow: /regenerate
 Allow: /download
 Allow: /faq
 Allow: /about
-Disallow: /adjust
-Disallow: /adjust.html
 
 Sitemap: https://freefiresensitivity.hefge.cloud/sitemap.xml
