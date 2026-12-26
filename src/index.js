@@ -1,4 +1,4 @@
-// HEFGE Sensitivity Lab - Worker v28 HACKING BOOT + PAYSTACK
+// HEFGE Sensitivity Lab - Worker v29 LINK PREVIEW FIX + PAYSTACK
 // FIX: login and /api/orders now use ONE token format. Old tokens with id / user_id / sub all accepted.
 // Exp accepted in seconds OR milliseconds. No D1 wipe. No auto-migrate.
 const HEFGE_APP_VERSION='1.2.0'; const HEFGE_APP_BUILD=12; const HEFGE_MIN_VERSION='1.0.0'; const HEFGE_APK_URL='https://github.com/emmanueleric103-dotcom/freefiresensi/releases/latest/download/hefge-debug.apk'; const HEFGE_CHANGELOG=['Real native scan - now reads your real phone model, screen inches, RAM, refresh rate','Permission sheet before scan - you approve before we read your phone','Compound engine v5 - per-user, per-phone sensitivity, never the same','Pro > Standard > Free - Pro gets full hardware + drag + fine tuning','Download page + outdated warning in app','REGENERATE ₦200 - fix old sensitivity that stopped working','PRO is ₦500 only - Standard removed','PayPal international checkout - PRO $2.99 / REGENERATE $1.99'];
