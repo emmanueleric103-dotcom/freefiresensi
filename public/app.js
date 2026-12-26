@@ -119,7 +119,7 @@ function esc(s){return String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&l
 async function api(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=getToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON - API not reachable'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error - could not reach HEFGE server. Check internet.'}}; } }
 async function apiAdmin(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=adminToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error'}}; } }
 
-// ===== v23 PAYMENT CHOICE (PayPal loader fix): Paystack Nigeria / PayPal International =====
+// ===== v24 PAYMENT CHOICE (PayPal server redirect, no SDK Buttons): Paystack Nigeria / PayPal International =====
 const HEFGE_PAYPAL_PRICES={prod_pro:'2.99', prod_regenerate:'1.99'};
 function hefgeOrderUsd(order){ return (order && (order.price_usd || HEFGE_PAYPAL_PRICES[order.product_id])) || ''; }
 async function hefgeStartPaystack(orderId, statusEl){
@@ -131,92 +131,51 @@ async function hefgeStartPaystack(orderId, statusEl){
     else alert((data&&data.error)||'Paystack could not start.');
   }catch(e){ if(statusEl) statusEl.textContent='Network error starting Paystack. Try again.'; }
 }
-let hefgePayPalSdkPromise=null;
-let hefgePayPalButtonsInstance=null;
-function hefgePayPalSdkReady(){
-  if(window.paypal && typeof window.paypal.Buttons==='function') return window.paypal;
-  if(window.hefgePayPal && typeof window.hefgePayPal.Buttons==='function') return window.hefgePayPal;
-  return null;
-}
-function hefgePayPalLoadState(){
-  const p=window.paypal, h=window.hefgePayPal;
-  return 'paypal='+(p?(typeof p.Buttons==='function'?'buttons-ready':'no-buttons'):'missing')+', hefgePayPal='+(h?(typeof h.Buttons==='function'?'buttons-ready':'no-buttons'):'missing');
-}
-function hefgeWaitForPayPalButtons(){
-  return new Promise((resolve,reject)=>{
-    const started=Date.now();
-    const tick=()=>{
-      const sdk=hefgePayPalSdkReady();
-      if(sdk) return resolve(sdk);
-      if(Date.now()-started>=15000) return reject(new Error('PayPal button did not finish loading ('+hefgePayPalLoadState()+'). Tap TRY PAYPAL AGAIN.'));
-      setTimeout(tick,100);
-    };
-    tick();
-  });
-}
-function hefgeLoadPayPalSdk(clientId){
-  const ready=hefgePayPalSdkReady();
-  if(ready) return Promise.resolve(ready);
-  if(hefgePayPalSdkPromise) return hefgePayPalSdkPromise;
-  hefgePayPalSdkPromise=(async()=>{
-    let sc=document.querySelector('script[data-hefge-paypal-sdk="1"]');
-    if(!sc){
-      sc=document.createElement('script');
-      sc.dataset.hefgePaypalSdk='1';
-      sc.src='https://www.paypal.com/sdk/js?client-id='+encodeURIComponent(clientId)+'&currency=USD&intent=capture&components=buttons&disable-funding=paylater,venmo';
-      sc.async=true;
-      await new Promise((resolve,reject)=>{
-        sc.onload=resolve;
-        sc.onerror=()=>{ sc.remove(); reject(new Error('Could not load PayPal. Check internet and tap TRY PAYPAL AGAIN.')); };
-        document.head.appendChild(sc);
-      });
-    }
-    try{
-      return await hefgeWaitForPayPalButtons();
-    }catch(e){
-      // Remove the incomplete SDK script so the next tap loads completely fresh
-      // instead of stacking a second SDK copy on the same page.
-      const old=document.querySelector('script[data-hefge-paypal-sdk="1"]');
-      if(old) old.remove();
-      throw e;
-    }
-  })().catch(err=>{ hefgePayPalSdkPromise=null; throw err; });
-  return hefgePayPalSdkPromise;
+function hefgePayPalBanner(msg){
+  let b=document.getElementById('hefgePayPalBanner');
+  if(!b){ b=document.createElement('div'); b.id='hefgePayPalBanner'; b.style.cssText='position:fixed;left:12px;right:12px;top:12px;z-index:99999;background:#0A1120;border:1px solid #00FF88;color:#fff;padding:14px;border-radius:10px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.5)'; document.body.appendChild(b); }
+  b.textContent=msg; return b;
 }
 window.hefgeStartPayPal=async function(orderId, containerId, statusId, choiceId){
-  const box=document.getElementById(containerId), status=document.getElementById(statusId), choice=choiceId?document.getElementById(choiceId):null;
-  if(!box) return;
-  if(status) status.textContent='Loading secure PayPal checkout…';
-  box.innerHTML='';
+  const status=statusId?document.getElementById(statusId):null;
+  const choice=choiceId?document.getElementById(choiceId):null;
+  if(choice){ choice.style.display=''; choice.disabled=true; choice.textContent='OPENING PAYPAL\u2026'; }
+  if(status) status.textContent='Creating secure PayPal checkout\u2026';
   try{
-    const cfg=await api('/api/payments/paypal/config');
-    if(!cfg.data.ok || !cfg.data.client_id){ if(status) status.textContent=cfg.data.error||'PayPal not configured yet. Use Paystack for now.'; if(choice) choice.style.display=''; return; }
-    const paypalSdk=await hefgeLoadPayPalSdk(cfg.data.client_id);
-    if(!paypalSdk || typeof paypalSdk.Buttons!=='function') throw new Error('PayPal button did not finish loading. Tap PAY WITH PAYPAL again.');
-    if(hefgePayPalButtonsInstance && typeof hefgePayPalButtonsInstance.close==='function'){ try{ await hefgePayPalButtonsInstance.close(); }catch(e){} hefgePayPalButtonsInstance=null; }
-    box.innerHTML='';
-    hefgePayPalButtonsInstance=paypalSdk.Buttons({
-      style:{layout:'vertical', shape:'rect', label:'paypal'},
-      createOrder: async()=>{
-        if(status) status.textContent='Creating PayPal order…';
-        const r=await api('/api/payments/paypal/create',{method:'POST', body:JSON.stringify({order_id:orderId})});
-        if(!r.data.ok || !r.data.paypal_order_id){ if(status) status.textContent=r.data.error||'PayPal could not create checkout.'; throw new Error(r.data.error||'PayPal create failed'); }
-        if(status) status.textContent='PayPal order ready: $'+r.data.amount+' USD. Approve in PayPal window.';
-        return r.data.paypal_order_id;
-      },
-      onApprove: async(data)=>{
-        if(status) status.textContent='Payment approved. Verifying with PayPal server… Do not close.';
-        const r=await api('/api/payments/paypal/capture',{method:'POST', body:JSON.stringify({order_id:orderId, paypal_order_id:data.orderID})});
-        if(r.data.ok){ if(status) status.textContent='PAYMENT VERIFIED. Opening your settings…'; location.href=r.data.redirect_url||'/account.html?payment=success&provider=paypal&order_id='+encodeURIComponent(orderId); return; }
-        if(status) status.textContent=r.data.error||'PayPal verification failed. If money left your account, open My Account or contact HEFGE with your PayPal receipt.';
-      },
-      onCancel: ()=>{ if(status) status.textContent='PayPal cancelled. Nothing charged. You can try again or use Paystack.'; },
-      onError: (err)=>{ if(status) status.textContent='PayPal error. Nothing unlocked. Try again, or use Paystack if you are in Nigeria.'; }
-    });
-    await hefgePayPalButtonsInstance.render(box);
-    if(status) status.textContent='Tap PayPal below. Price is set by HEFGE server in USD.';
-  }catch(e){ hefgePayPalSdkPromise=null; if(choice){ choice.style.display=''; choice.textContent='TRY PAYPAL AGAIN \u2192'; } if(status) status.textContent=((e&&e.message)||'PayPal could not load. Tap TRY PAYPAL AGAIN or use Paystack.').replace('paypal.Buttons is not a function','PayPal button did not finish loading. Tap TRY PAYPAL AGAIN.'); }
+    const r=await api('/api/payments/paypal/create',{method:'POST', body:JSON.stringify({order_id:orderId})});
+    if(r.data && r.data.ok && r.data.approve_url){
+      if(status) status.textContent='Opening PayPal for $'+r.data.amount+' USD. Approve there, then you will return to HEFGE for verification.';
+      location.href=r.data.approve_url;
+      return;
+    }
+    if(status) status.textContent=(r.data&&r.data.error)||'PayPal could not create checkout. Tap TRY PAYPAL AGAIN or use Paystack.';
+  }catch(e){
+    if(status) status.textContent='Network error starting PayPal. Tap TRY PAYPAL AGAIN or use Paystack.';
+  }
+  if(choice){ choice.disabled=false; choice.style.display=''; choice.textContent='TRY PAYPAL AGAIN \u2192'; }
 };
+async function hefgeHandlePayPalReturn(){
+  const params=new URLSearchParams(location.search);
+  if(params.get('paypal_cancel')){
+    hefgePayPalBanner('PayPal cancelled. Nothing charged. Your order is still pending below.');
+    try{ history.replaceState(null,'',location.pathname); }catch(e){}
+    setTimeout(()=>{ const b=document.getElementById('hefgePayPalBanner'); if(b) b.remove(); },7000);
+    return;
+  }
+  if(!params.get('paypal_return')) return;
+  const orderId=params.get('order_id')||'';
+  const paypalOrderId=params.get('token')||'';
+  if(!orderId){ hefgePayPalBanner('PayPal returned without a HEFGE order ID. Open My Account or contact HEFGE with your PayPal receipt.'); return; }
+  if(!getToken()){ location.href='/login.html?return='+encodeURIComponent(location.pathname+location.search); return; }
+  hefgePayPalBanner('PayPal approved. Verifying payment with PayPal server\u2026 Do not close.');
+  const r=await api('/api/payments/paypal/capture',{method:'POST', body:JSON.stringify({order_id:orderId, paypal_order_id:paypalOrderId})});
+  if(r.data && r.data.ok){
+    hefgePayPalBanner('PAYMENT VERIFIED. Opening your settings\u2026');
+    location.href=r.data.redirect_url||('/account.html?payment=success&provider=paypal&order_id='+encodeURIComponent(orderId));
+    return;
+  }
+  hefgePayPalBanner(((r.data&&r.data.error)||'PayPal verification failed.')+' If money left your account, do not pay again. Open My Account or contact HEFGE with your PayPal receipt.');
+}
 window.hefgeShowPaymentChoice=function(order, containerId){
   const box=document.getElementById(containerId); if(!box || !order) return;
   const safe=String(order.id).replace(/[^A-Za-z0-9_-]/g,'');
@@ -650,6 +609,7 @@ function initAdmin(){
   apiAdmin('/api/admin/overview').then(({data})=>{ if(!data.ok){ document.getElementById('ov').textContent=data.error; return; } const o=data.overview; document.getElementById('ov').innerHTML=`<div class="stat-row"><div class="stat"><label>TOTAL REVENUE</label><b>N${(o.total_revenue_kobo/100).toLocaleString()}</b></div><div class="stat"><label>TODAY</label><b>N${(o.today_revenue_kobo/100).toLocaleString()}</b></div><div class="stat"><label>PAYPAL REVENUE</label><b>$${((o.paypal_revenue_cents||0)/100).toFixed(2)}</b></div><div class="stat"><label>CUSTOMERS</label><b>${o.total_customers}</b></div></div>`; document.getElementById('au').innerHTML=(o.users||[]).map(u=>`<div class="order-row"><div><b>${esc(u.email)}</b><p class="muted small">${esc(u.display_name||'')} · Joined ${esc((u.created_at||'').slice(0,10))} · Last seen <b style="color:#fff">${esc(u.last_seen_at?u.last_seen_at.replace('T',' ').slice(0,16):'not yet')}</b></p></div><div style="text-align:right"><div style="font-weight:800">${u.paid_count||0} paid / ${u.orders_count||0} orders</div><p class="muted small">Last order ${esc((u.last_order_at||'-').slice(0,10))}</p></div></div>`).join('')||'<div class="empty"><p class="muted">No users yet.</p></div>'; document.getElementById('ao').innerHTML=(o.recent_orders||[]).map(x=>`<div class="order-row"><div><b>${esc(x.product_name_snapshot)}</b><p class="muted small">${esc(x.customer_email)}</p></div><div style="text-align:right"><div style="font-weight:800">${x.payment_provider==='paypal'&&x.payment_amount_cents?'$'+(x.payment_amount_cents/100).toFixed(2):'N'+(x.price_kobo/100).toLocaleString()}</div><span class="status ${x.status==='paid'?'paid':x.status==='pending'?'pending':'failed'}">${esc(x.status)}</span></div></div>`).join('')||'<div class="empty"><p class="muted">No orders yet.</p></div>'; });
 }
 function boot(){
+  hefgeHandlePayPalReturn();
   updateAuthBtn();
   const page=document.body.dataset.page;
   if(page==='home'||page==='packages') loadPacks();
