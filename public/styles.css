@@ -156,3 +156,55 @@ body{padding-bottom:72px}
 /* BOTTOM NAV: keep, but make sure it never covers content */
 .bottomnav{padding:8px 6px calc(8px + env(safe-area-inset-bottom))!important}
 .bottomnav a{font-size:11px!important;padding:5px 2px}
+
+
+/* ===== HEFGE v28 HACKING BOOT ANIMATION ===== */
+.hefge-boot-v28{position:fixed;inset:0;z-index:9999;overflow:hidden;background:#01030A;color:#D9FFF0;display:flex;align-items:center;justify-content:center;padding:18px;animation:bootFailsafe .4s ease 3.4s forwards}
+@keyframes bootFailsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
+.hefge-boot-v28.hide{opacity:0;pointer-events:none;transform:scale(1.025);filter:blur(3px);transition:opacity .38s ease,transform .38s ease,filter .38s ease}
+.hefge-boot-v28.done{display:none!important}
+#bootMatrix{position:absolute;inset:0;width:100%;height:100%;opacity:.42}
+.boot-scanlines{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 4px);mix-blend-mode:screen}
+.boot-beam{position:absolute;left:0;right:0;top:-12%;height:90px;pointer-events:none;background:linear-gradient(180deg,transparent,rgba(0,255,136,.10),rgba(0,229,255,.16),transparent);animation:bootBeam 1.15s linear infinite}
+@keyframes bootBeam{to{transform:translateY(125vh)}}
+.boot-corner{position:absolute;width:34px;height:34px;border-color:rgba(0,255,136,.75);border-style:solid;pointer-events:none;filter:drop-shadow(0 0 8px rgba(0,255,136,.65))}
+.boot-tl{top:14px;left:14px;border-width:2px 0 0 2px}.boot-tr{top:14px;right:14px;border-width:2px 2px 0 0}.boot-bl{bottom:14px;left:14px;border-width:0 0 2px 2px}.boot-br{bottom:14px;right:14px;border-width:0 2px 2px 0}
+.boot-panel{position:relative;z-index:2;width:100%;max-width:560px;padding:22px 20px 16px;background:linear-gradient(180deg,rgba(3,18,16,.88),rgba(2,7,18,.92));border:1px solid rgba(0,255,136,.45);box-shadow:0 0 0 1px rgba(0,229,255,.12) inset,0 0 42px rgba(0,255,136,.20),0 24px 70px rgba(0,0,0,.65);clip-path:polygon(18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%,0 18px)}
+.hefge-boot-v28 .loader-top{margin-bottom:8px;color:#7BE8FF}
+.boot-core{position:relative;text-align:center;padding:30px 8px 24px;overflow:hidden}
+.boot-ring{position:absolute;left:50%;top:50%;border-radius:50%;pointer-events:none}
+.boot-ring-1{width:250px;height:250px;margin:-125px 0 0 -125px;border:1px dashed rgba(0,255,136,.38);animation:bootSpin 7s linear infinite}
+.boot-ring-2{width:190px;height:190px;margin:-95px 0 0 -95px;border:1px solid rgba(0,229,255,.22);border-top-color:rgba(0,255,136,.9);border-bottom-color:rgba(0,229,255,.8);animation:bootSpinRev 3.6s linear infinite}
+@keyframes bootSpin{to{transform:rotate(360deg)}}
+@keyframes bootSpinRev{to{transform:rotate(-360deg)}}
+.boot-cross{position:absolute;left:50%;top:50%;background:rgba(0,255,136,.28);pointer-events:none}
+.boot-cross-h{width:280px;height:1px;margin-left:-140px}.boot-cross-v{width:1px;height:210px;margin-top:-105px}
+.hefge-boot-v28 .loader-logo{position:relative;z-index:2;font-size:clamp(46px,14vw,76px);letter-spacing:.08em;color:#F4FFFA;text-shadow:0 0 12px rgba(0,255,136,.75),0 0 34px rgba(0,229,255,.45);animation:bootFlicker 2.2s steps(1) both}
+.hefge-boot-v28 .loader-logo span{font-size:11px;letter-spacing:.34em;color:#00FF88;text-shadow:0 0 12px rgba(0,255,136,.8)}
+.boot-glitch:before,.boot-glitch:after{content:attr(data-text);position:absolute;left:0;right:0;top:0;overflow:hidden;pointer-events:none}
+.boot-glitch:before{color:#00E5FF;transform:translate(-3px,0);clip-path:inset(12% 0 58% 0);opacity:.75;animation:bootGlitchA .72s steps(2) infinite}
+.boot-glitch:after{color:#FF2E63;transform:translate(3px,0);clip-path:inset(58% 0 10% 0);opacity:.65;animation:bootGlitchB .58s steps(2) infinite}
+@keyframes bootGlitchA{0%,72%{transform:translate(-2px,0);clip-path:inset(12% 0 58% 0)}76%{transform:translate(-7px,1px);clip-path:inset(4% 0 72% 0)}82%{transform:translate(4px,-1px);clip-path:inset(38% 0 34% 0)}88%,100%{transform:translate(-2px,0);clip-path:inset(12% 0 58% 0)}}
+@keyframes bootGlitchB{0%,68%{transform:translate(2px,0);clip-path:inset(58% 0 10% 0)}73%{transform:translate(7px,-1px);clip-path:inset(70% 0 2% 0)}80%{transform:translate(-5px,1px);clip-path:inset(28% 0 48% 0)}86%,100%{transform:translate(2px,0);clip-path:inset(58% 0 10% 0)}}
+@keyframes bootFlicker{0%{opacity:0;transform:translateY(8px) scale(.98)}8%{opacity:1}12%{opacity:.35}16%{opacity:1}54%{opacity:1}57%{opacity:.55}60%,100%{opacity:1;transform:none}}
+.hefge-boot-v28 .loader-kicker{margin:4px 0 12px;color:#00FF88;letter-spacing:.16em}
+.boot-cursor{display:inline-block;margin-left:5px;animation:bootCursor .55s steps(1) infinite}
+@keyframes bootCursor{50%{opacity:0}}
+.boot-terminal{height:126px;overflow:hidden;background:rgba(0,0,0,.55);border:1px solid rgba(0,255,136,.28);padding:10px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:1.55;color:#8DFFC4;box-shadow:inset 0 0 24px rgba(0,255,136,.08)}
+.boot-line{display:flex;justify-content:space-between;gap:12px;opacity:0;transform:translateX(-8px);white-space:nowrap}
+.boot-line.show{opacity:1;transform:none;transition:opacity .16s ease,transform .16s ease}
+.boot-line b{color:#00E5FF}.boot-line-final{color:#FFFFFF;font-weight:900}.boot-line-final b{color:#00FF88}
+.hefge-boot-v28 .loader-bar{height:15px;margin-top:14px;background:#020812;border:1px solid rgba(0,255,136,.55);box-shadow:0 0 18px rgba(0,255,136,.18)}
+.hefge-boot-v28 .loader-fill{width:0%;background:repeating-linear-gradient(90deg,#00FF88 0 12px,#00E5FF 12px 18px,#03130B 18px 21px);background-size:42px 100%;box-shadow:0 0 22px rgba(0,255,136,.75);transition:none;animation:bootBarStripes .45s linear infinite}
+@keyframes bootBarStripes{to{background-position:42px 0}}
+.hefge-boot-v28 .loader-row{align-items:center}
+.hefge-boot-v28 #loaderPct{font-size:24px;color:#00FF88;text-shadow:0 0 14px rgba(0,255,136,.8)}
+.hefge-boot-v28 #loaderMsg{color:#B9D7FF}
+.boot-access{margin-top:10px;text-align:center;font-family:ui-monospace,monospace;font-weight:900;letter-spacing:.32em;color:#00FF88;opacity:0;transform:scale(.92);text-shadow:0 0 18px rgba(0,255,136,.9)}
+.hefge-boot-v28.granted .boot-access{opacity:1;transform:scale(1);transition:opacity .16s ease,transform .16s ease}
+.hefge-boot-v28.granted .boot-panel{border-color:#00FF88;box-shadow:0 0 0 1px rgba(0,255,136,.35) inset,0 0 58px rgba(0,255,136,.42),0 24px 70px rgba(0,0,0,.65)}
+.boot-skip{margin-top:8px;text-align:center;font-family:ui-monospace,monospace;font-size:10px;letter-spacing:.24em;color:rgba(190,220,255,.55)}
+.hefge-boot-v28.glitch-burst .boot-panel{animation:bootPanelGlitch .18s steps(2) both}
+@keyframes bootPanelGlitch{0%{transform:translate(0)}33%{transform:translate(-4px,1px)}66%{transform:translate(4px,-1px)}100%{transform:translate(0)}}
+@media(max-width:480px){.hefge-boot-v28{padding:12px}.boot-panel{padding:18px 14px 13px}.hefge-boot-v28 .loader-top{font-size:9.5px;letter-spacing:.12em}.boot-terminal{font-size:11.5px;height:122px}.boot-core{padding:26px 4px 20px}.boot-ring-1{width:220px;height:220px;margin:-110px 0 0 -110px}.boot-ring-2{width:168px;height:168px;margin:-84px 0 0 -84px}}
+@media(prefers-reduced-motion:reduce){.hefge-boot-v28{animation:bootFailsafe .2s ease 1s forwards}.boot-beam,.boot-ring,.boot-glitch:before,.boot-glitch:after,.hefge-boot-v28 .loader-logo,.hefge-boot-v28 .loader-fill,.boot-cursor{animation:none!important}#bootMatrix{display:none}}

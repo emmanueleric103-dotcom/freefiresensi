@@ -1,7 +1,7 @@
-// HEFGE PWA v27 Android + iPhone - blur all + 60s - FIX: old SW cached homepage as /account, causing loop back to home.
+// HEFGE PWA v28 hacking boot - blur all + 60s - FIX: old SW cached homepage as /account, causing loop back to home.
 // New version wipes old cache. HTML pages are network-first, never cached as fallback.
-const CACHE='hefge-v27-android-iphone';
-const SHELL=['/','/index.html','/customize.html','/packages.html','/download.html','/regenerate.html','/adjust.html','/account.html','/styles.css','/app.js?v=27','/manifest.webmanifest','/icon-192.png','/apple-touch-icon.png'];
+const CACHE='hefge-v28-hacking-boot';
+const SHELL=['/','/index.html','/customize.html','/packages.html','/download.html','/regenerate.html','/adjust.html','/account.html','/styles.css','/app.js?v=28','/manifest.webmanifest','/icon-192.png','/apple-touch-icon.png'];
 self.addEventListener('install', e=>{ e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL).catch(()=>{}))); self.skipWaiting(); });
 self.addEventListener('activate', e=>{ e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', e=>{

@@ -71,8 +71,6 @@ async function hefgeGetNativeDevice(){
   return null;
 }
 
-// LOADER SAFETY v9: never trap on boot - force hide after 2.5s
-setTimeout(function(){ try{ var l=document.getElementById('hefgeLoader'); if(l && !l.classList.contains('done')){ l.classList.add('hide'); setTimeout(function(){ l.classList.add('done'); }, 400); } }catch(e){} }, 2500);
 
 
 // API FIX v6: In the APK, origin is https://localhost - /api/* would hit localhost and fail.
@@ -84,23 +82,145 @@ const HEFGE_API_BASE = (function(){ try{
 function hefgeApiUrl(p){ return (typeof p==='string' && p.startsWith('/api/')) ? HEFGE_API_BASE + p : p; }
 
 
-// BOOT FIX v5: Show boot animation ONLY once per app open.
-// sessionStorage is cleared when app/tab is closed, so next open shows it again.
+// BOOT v28: hacking animation, once per app/session open, tap to skip, never stuck.
 (function(){
+  var loader=document.getElementById('hefgeLoader');
+  if(!loader) return;
   try{
-    var loader = document.getElementById('hefgeLoader');
     if(sessionStorage.getItem('hefge_boot_seen')){
-      if(loader) loader.classList.add('done');
+      loader.classList.add('done');
       document.documentElement.classList.add('hefge-boot-seen');
-    } else {
-      // First page - hacking boot plays 1.6s, then hide for good
-      setTimeout(function(){
-        try{ sessionStorage.setItem('hefge_boot_seen','1'); }catch(e){}
-        try{ var l2=document.getElementById('hefgeLoader'); if(l2){ l2.classList.add('hide'); setTimeout(function(){ l2.classList.add('done'); }, 450); } }catch(e){}
-      }, 1600);
-      document.addEventListener('click', function(){ try{ sessionStorage.setItem('hefge_boot_seen','1'); }catch(e){} }, {once:true});
+      return;
     }
   }catch(e){}
+
+  var fill=document.getElementById('loaderFill');
+  var pct=document.getElementById('loaderPct');
+  var msg=document.getElementById('loaderMsg');
+  var lines=Array.prototype.slice.call(loader.querySelectorAll('.boot-line'));
+  var reduced=false;
+  try{ reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+  var duration=reduced?750:2200;
+  var startTime=performance.now();
+  var finished=false;
+  var rafId=0;
+  var matrixRaf=0;
+  var bursts={18:1,47:1,76:1};
+  var burstDone={};
+
+  var messages=[
+    [0,'CONNECTING TO LAGOS NODE…'],
+    [20,'DECRYPTING CALIBRATION MATRIX…'],
+    [42,'LOADING DEVICE SCANNER…'],
+    [63,'SYNCING SECURE NODE…'],
+    [82,'ARMING HEADSHOT ENGINE…'],
+    [96,'ACCESS GRANTED']
+  ];
+
+  function setProgress(p){
+    p=Math.max(0,Math.min(100,p));
+    if(fill) fill.style.width=p+'%';
+    if(pct) pct.textContent=Math.floor(p)+'%';
+    var current=messages[0][1];
+    for(var i=0;i<messages.length;i++){ if(p>=messages[i][0]) current=messages[i][1]; }
+    if(msg) msg.textContent=current;
+    lines.forEach(function(line){
+      if(p>=Number(line.getAttribute('data-at')||0)) line.classList.add('show');
+    });
+    [18,47,76].forEach(function(at){
+      if(p>=at && !burstDone[at]){
+        burstDone[at]=1;
+        loader.classList.add('glitch-burst');
+        setTimeout(function(){ loader.classList.remove('glitch-burst'); },190);
+      }
+    });
+  }
+
+  function startMatrix(){
+    if(reduced) return;
+    var canvas=document.getElementById('bootMatrix');
+    if(!canvas || !canvas.getContext) return;
+    var ctx=canvas.getContext('2d');
+    var chars='01HEFGEFF<>/\\|#*+=:;';
+    var fontSize=15;
+    var columns=0;
+    var drops=[];
+    function resize(){
+      var dpr=Math.min(window.devicePixelRatio||1,1.5);
+      canvas.width=Math.floor(window.innerWidth*dpr);
+      canvas.height=Math.floor(window.innerHeight*dpr);
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      columns=Math.ceil(window.innerWidth/fontSize);
+      drops=[];
+      for(var i=0;i<columns;i++) drops[i]=Math.random()*-40;
+    }
+    resize();
+    window.addEventListener('resize',resize);
+    loader._bootResize=resize;
+    var last=0;
+    function draw(now){
+      if(finished) return;
+      matrixRaf=requestAnimationFrame(draw);
+      if(now-last<42) return;
+      last=now;
+      ctx.fillStyle='rgba(1,3,10,0.20)';
+      ctx.fillRect(0,0,window.innerWidth,window.innerHeight);
+      ctx.font=fontSize+'px ui-monospace, monospace';
+      for(var i=0;i<columns;i++){
+        var ch=chars.charAt(Math.floor(Math.random()*chars.length));
+        ctx.fillStyle=(i%5===0)?'rgba(0,229,255,0.78)':'rgba(0,255,136,0.72)';
+        ctx.fillText(ch,i*fontSize,drops[i]*fontSize);
+        if(drops[i]*fontSize>window.innerHeight && Math.random()>0.975) drops[i]=0;
+        drops[i]++;
+      }
+    }
+    matrixRaf=requestAnimationFrame(draw);
+  }
+
+  function cleanup(){
+    if(rafId) cancelAnimationFrame(rafId);
+    if(matrixRaf) cancelAnimationFrame(matrixRaf);
+    if(loader._bootResize) window.removeEventListener('resize',loader._bootResize);
+    loader.removeEventListener('click',skip);
+    document.removeEventListener('keydown',skip);
+  }
+
+  function finish(){
+    if(finished) return;
+    finished=true;
+    setProgress(100);
+    loader.classList.add('granted');
+    try{ sessionStorage.setItem('hefge_boot_seen','1'); }catch(e){}
+    setTimeout(function(){
+      cleanup();
+      loader.classList.add('hide');
+      setTimeout(function(){ loader.classList.add('done'); },400);
+    }, reduced?80:260);
+  }
+
+  function skip(){
+    if(performance.now()-startTime<220) return;
+    finish();
+  }
+
+  function tick(now){
+    if(finished) return;
+    var elapsed=now-startTime;
+    var raw=Math.min(1,elapsed/duration);
+    // Hacking progress: fast, small holds, then final jump.
+    var eased=raw<0.72 ? raw*1.08 : 0.7776+((raw-0.72)/0.28)*0.2224;
+    setProgress(Math.min(100,eased*100));
+    if(raw>=1){ finish(); return; }
+    rafId=requestAnimationFrame(tick);
+  }
+
+  loader.addEventListener('click',skip);
+  document.addEventListener('keydown',skip);
+  setProgress(0);
+  startMatrix();
+  rafId=requestAnimationFrame(tick);
+  // Absolute safety: even if a low-end phone drops frames, never trap the user.
+  setTimeout(finish,duration+900);
 })();
 
 
@@ -136,7 +256,7 @@ function esc(s){return String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&l
 async function api(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=getToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON - API not reachable'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error - could not reach HEFGE server. Check internet.'}}; } }
 async function apiAdmin(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=adminToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error'}}; } }
 
-// ===== v27 ANDROID + IPHONE (PayPal Buttons: yellow PayPal + black Debit or Credit Card): Paystack Nigeria / PayPal International =====
+// ===== v28 HACKING BOOT (PayPal Buttons: yellow PayPal + black Debit or Credit Card): Paystack Nigeria / PayPal International =====
 const HEFGE_PAYPAL_PRICES={prod_pro:'2.99', prod_regenerate:'1.99'};
 function hefgeOrderUsd(order){ return (order && (order.price_usd || HEFGE_PAYPAL_PRICES[order.product_id])) || ''; }
 async function hefgeStartPaystack(orderId, statusEl){
