@@ -256,7 +256,7 @@ function esc(s){return String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&l
 async function api(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=getToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON - API not reachable'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error - could not reach HEFGE server. Check internet.'}}; } }
 async function apiAdmin(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=adminToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error'}}; } }
 
-// ===== v29 LINK PREVIEW FIX (PayPal Buttons: yellow PayPal + black Debit or Credit Card): Paystack Nigeria / PayPal International =====
+// ===== v30 GOOGLE CONSOLE FIX (PayPal Buttons: yellow PayPal + black Debit or Credit Card): Paystack Nigeria / PayPal International =====
 const HEFGE_PAYPAL_PRICES={prod_pro:'2.99', prod_regenerate:'1.99'};
 function hefgeOrderUsd(order){ return (order && (order.price_usd || HEFGE_PAYPAL_PRICES[order.product_id])) || ''; }
 async function hefgeStartPaystack(orderId, statusEl){

@@ -1,23 +1,6 @@
 User-agent: *
 Allow: /
-Disallow: /login
-Disallow: /register
-Disallow: /account
-Disallow: /admin
-Disallow: /adjust
+Allow: /api/app/version
 Disallow: /api/
-Disallow: /*?*
-Allow: /free-fire-sensitivity-calculator
-Allow: /free-fire-sensitivity-guide
-Allow: /best-free-fire-sensitivity-android
-Allow: /free-fire-headshot-settings
-Allow: /free-fire-sensitivity-4gb-ram-headshot
-Allow: /free-fire-sensitivity-infinix-hot
-Allow: /customize
-Allow: /packages
-Allow: /regenerate
-Allow: /download
-Allow: /faq
-Allow: /about
 
 Sitemap: https://freefiresensitivity.hefge.cloud/sitemap.xml
