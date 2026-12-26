@@ -6,7 +6,11 @@ const config = {
   webDir: 'public',
   backgroundColor: '#04070F',
   server: {
-    androidScheme: 'https'
+    androidScheme: 'https',
+    iosScheme: 'https'
+  },
+  ios: {
+    contentInset: 'automatic'
   },
   android: {
     allowMixedContent: true

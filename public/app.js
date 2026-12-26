@@ -2,9 +2,24 @@
 
 // APP VERSION v1.1.0 + UPDATE CHECK + NATIVE SCAN + PERMISSION
 const HEFGE_APP_VERSION='1.2.0';
+function hefgePlatform(){
+  const ua=navigator.userAgent||'';
+  const isIPad=/iPad/i.test(ua) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  const isIOS=/iPhone|iPad|iPod/i.test(ua) || isIPad;
+  const isAndroid=/Android/i.test(ua);
+  let isNative=false;
+  try{ isNative=!!(window.Capacitor && typeof window.Capacitor.isNativePlatform==='function' && window.Capacitor.isNativePlatform()); }catch(e){}
+  const isStandalone=!!((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone===true);
+  return {ua:ua,isIOS:isIOS,isIPad:isIPad,isAndroid:isAndroid,isNative:isNative,isStandalone:isStandalone,
+    name:isIOS?'iPhone':(isAndroid?'Android':'Web')};
+}
+window.hefgePlatform=hefgePlatform;
+
 function hefgeGetDeviceId(){ try{ let id=localStorage.getItem('hefge_device_id'); if(!id){ id='dev-'+Math.random().toString(36).slice(2,10)+Date.now().toString(36); localStorage.setItem('hefge_device_id', id); } return id; }catch(e){ return 'anon-'+Math.random().toString(36).slice(2,8); } }
 async function hefgeCheckUpdate(){
   try{
+    const platform=hefgePlatform();
+    if(!platform.isNative || !platform.isAndroid) return;
     const r = await fetch(hefgeApiUrl('/api/app/version?v='+encodeURIComponent(HEFGE_APP_VERSION)));
     const j = await r.json().catch(()=>null);
     if(!j || !j.ok) return;
@@ -28,12 +43,14 @@ document.addEventListener('DOMContentLoaded', hefgeCheckUpdate);
 setTimeout(hefgeCheckUpdate, 1200);
 // Permission sheet before native scan
 function hefgeAskScanPermission(){
+  const platform=hefgePlatform();
+  const osLabel=platform.isIOS?'iOS version':(platform.isAndroid?'Android version':'system version');
   return new Promise((resolve)=>{
     // If already granted this session, skip
     try{ if(sessionStorage.getItem('hefge_scan_permission')==='granted'){ resolve(true); return; } }catch(e){}
     const ov=document.createElement('div');
     ov.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px';
-    ov.innerHTML='<div style="background:#04070F;border:1px solid #00FF88;border-radius:16px;padding:20px;max-width:420px;width:100%"><h3 style="margin:0">📱 ALLOW HEFGE TO READ YOUR PHONE?</h3><p style="color:#C7D2E0;font-size:14px;margin:10px 0">HEFGE will read ONLY: <b style="color:#fff">Phone model, Screen size, RAM, Refresh rate, Android version</b>.<br>It stays on your phone to calculate YOUR sensitivity. We do NOT read contacts, photos, messages or files.</p><div style="display:flex;gap:10px"><button id="hefgeAllowScan" style="flex:1;background:#00FF88;color:#02130A;border:none;padding:13px;border-radius:10px;font-weight:800;cursor:pointer">ALLOW — SCAN MY PHONE</button><button id="hefgeDenyScan" style="flex:1;background:#fff;color:#111827;border:1px solid #D1D5DB;padding:13px;border-radius:10px;font-weight:700;cursor:pointer">DON\'T ALLOW</button></div><p style="font-size:12px;color:#888;margin:8px 0 0">If you tap Don\'t Allow, you can still type your model manually.</p></div>';
+    ov.innerHTML='<div style="background:#04070F;border:1px solid #00FF88;border-radius:16px;padding:20px;max-width:420px;width:100%"><h3 style="margin:0">📱 ALLOW HEFGE TO READ YOUR PHONE?</h3><p style="color:#C7D2E0;font-size:14px;margin:10px 0">HEFGE will read ONLY: <b style="color:#fff">Phone model, Screen size, RAM, Refresh rate, '+osLabel+'</b>.<br>It stays on your phone to calculate YOUR sensitivity. We do NOT read contacts, photos, messages or files.</p><div style="display:flex;gap:10px"><button id="hefgeAllowScan" style="flex:1;background:#00FF88;color:#02130A;border:none;padding:13px;border-radius:10px;font-weight:800;cursor:pointer">ALLOW — SCAN MY PHONE</button><button id="hefgeDenyScan" style="flex:1;background:#fff;color:#111827;border:1px solid #D1D5DB;padding:13px;border-radius:10px;font-weight:700;cursor:pointer">DON\'T ALLOW</button></div><p style="font-size:12px;color:#888;margin:8px 0 0">If you tap Don\'t Allow, you can still type your model manually.</p></div>';
     document.body.appendChild(ov);
     ov.querySelector('#hefgeAllowScan').onclick=()=>{ try{ sessionStorage.setItem('hefge_scan_permission','granted'); }catch(e){} ov.remove(); resolve(true); };
     ov.querySelector('#hefgeDenyScan').onclick=()=>{ ov.remove(); resolve(false); };
@@ -48,7 +65,7 @@ async function hefgeGetNativeDevice(){
     }
     if(plugins && plugins.Device && plugins.Device.getInfo){
       const d = await plugins.Device.getInfo();
-      if(d && (d.model||d.manufacturer)) return {isNative:true, brand:d.manufacturer||'', manufacturer:d.manufacturer||'', model:d.model||'', androidVersion:d.osVersion||'', screenInch:0, refreshRate:0, totalRamGB:0, cpuCores:0, source:'capacitor-device'};
+      if(d && (d.model||d.manufacturer)) return {isNative:true, brand:d.manufacturer||'', manufacturer:d.manufacturer||'', model:d.model||'', platform:d.platform||'', operatingSystem:d.operatingSystem||'', osVersion:d.osVersion||'', androidVersion:(d.platform==='android'?d.osVersion:'')||'', screenInch:0, refreshRate:0, totalRamGB:0, cpuCores:0, source:'capacitor-device'};
     }
   }catch(e){}
   return null;
@@ -119,7 +136,7 @@ function esc(s){return String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&l
 async function api(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=getToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON - API not reachable'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error - could not reach HEFGE server. Check internet.'}}; } }
 async function apiAdmin(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=adminToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error'}}; } }
 
-// ===== v26 PAYMENT CHOICE (PayPal Buttons: yellow PayPal + black Debit or Credit Card): Paystack Nigeria / PayPal International =====
+// ===== v27 ANDROID + IPHONE (PayPal Buttons: yellow PayPal + black Debit or Credit Card): Paystack Nigeria / PayPal International =====
 const HEFGE_PAYPAL_PRICES={prod_pro:'2.99', prod_regenerate:'1.99'};
 function hefgeOrderUsd(order){ return (order && (order.price_usd || HEFGE_PAYPAL_PRICES[order.product_id])) || ''; }
 async function hefgeStartPaystack(orderId, statusEl){
@@ -363,7 +380,7 @@ function initCustomize(){
     return {raw:max, min:min, max:max, all:results, snapped:snap, isAdaptive: (snap!== (min>=105?120: min>=75?90:60))};
   }
   function getGPU(){ try{ const c=document.createElement('canvas'); const gl=c.getContext('webgl')||c.getContext('experimental-webgl'); if(!gl) return 'Unknown'; const ext=gl.getExtension('WEBGL_debug_renderer_info'); if(ext){ const raw=gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)||'Unknown'; return cleanGPU(raw); } return 'Unknown'; }catch(e){ return 'Unknown'; } }
-  function guessModelFromUA(ua){ try{ const pats=[/(SM-[A-Z0-9]+)/i, /(TECNO [A-Z0-9\- ]+)/i, /(Infinix [A-Z0-9\- ]+)/i, /(Redmi [A-Za-z0-9 ]+)/i, /(POCO [A-Z0-9 ]+)/i, /(itel [A-Z0-9 ]+)/i, /(Galaxy [A-Za-z0-9 ]+)/i, /(Pixel [0-9a-zA-Z ]+)/i]; for(const p of pats){ const f=ua.match(p); if(f) return f[1].trim(); } if(/Android/i.test(ua)) return 'Android Phone (model hidden by browser)'; return 'Phone (model hidden by browser)'; }catch(e){ return 'Android Phone'; } }
+  function guessModelFromUA(ua){ try{ const pats=[/(SM-[A-Z0-9]+)/i, /(TECNO [A-Z0-9\- ]+)/i, /(Infinix [A-Z0-9\- ]+)/i, /(Redmi [A-Za-z0-9 ]+)/i, /(POCO [A-Z0-9 ]+)/i, /(itel [A-Z0-9 ]+)/i, /(Galaxy [A-Za-z0-9 ]+)/i, /(Pixel [0-9a-zA-Z ]+)/i]; for(const p of pats){ const f=ua.match(p); if(f) return f[1].trim(); } if(/iPhone/i.test(ua)) return 'iPhone (exact model confirm below)'; if(/iPad/i.test(ua)) return 'iPad (exact model confirm below)'; if(/Android/i.test(ua)) return 'Android Phone (model hidden by browser)'; return 'Phone (model hidden by browser)'; }catch(e){ return 'Android Phone'; } }
   
   
   // --- REAL SCAN: only measured values, no fake model/inches ---
@@ -413,9 +430,9 @@ function initCustomize(){
       await new Promise(r=>setTimeout(r, 400));
       setProg(20,'READING RAM + CPU…'); logLine('READING RAM BUCKET + CPU CORES…');
       const ram=navigator.deviceMemory||null; const cores=navigator.hardwareConcurrency||null;
-      setLive('scanLiveRam', ram?ram+' GB (bucket)':'Browser hides RAM'); setLive('scanLiveCpu', cores?cores+' cores':'Unknown'); logLine('RAM BUCKET = '+(ram||'hidden')+' | CPU = '+(cores||'unknown'));
+      setLive('scanLiveRam', ram?ram+' GB (bucket)':(platform.isIOS?'Safari hides RAM':'Browser hides RAM')); setLive('scanLiveCpu', cores?cores+' cores':'Unknown'); logLine('RAM BUCKET = '+(ram||'hidden')+' | CPU = '+(cores||'unknown'));
       await new Promise(r=>setTimeout(r, 300));
-      const w=window.innerWidth, h=window.innerHeight; const dpr=window.devicePixelRatio||1; const touchPts=navigator.maxTouchPoints||0;
+      const platform=hefgePlatform(); const w=window.innerWidth, h=window.innerHeight; const dpr=window.devicePixelRatio||1; const touchPts=navigator.maxTouchPoints||0;
       setLive('scanLiveScreen', w+' x '+h+' px'); setLive('scanLiveTouch', 'DPR '+dpr+' • Touch '+touchPts); logLine('SCREEN PIXELS = '+w+'x'+h+' | DPR = '+dpr);
       // Refresh 3 times, live
       setProg(35,'MEASURING REFRESH 1/3…'); logLine('MEASURING REFRESH 1/3…');
@@ -427,8 +444,8 @@ function initCustomize(){
       const maxR=Math.max(r1,r2,r3), minR=Math.min(r1,r2,r3);
       const refreshMeasured = maxR>=105?120: maxR>=75?90:60;
       const refreshLabel = (minR!==maxR) ? refreshMeasured+' Hz (Adaptive '+ (minR>=105?120:minR>=75?90:60) +'-'+refreshMeasured+' Hz, measured '+r1+', '+r2+', '+r3+' fps)' : refreshMeasured+' Hz (measured '+r1+', '+r2+', '+r3+' fps)';
-      let tier=3, speedLabel='Medium'; if((ram||0)>=8 && (cores||0)>=8 && refreshMeasured>=90){ tier=5; speedLabel='Fast — High-end'; } else if((ram||0)>=6 && (cores||0)>=8){ tier=4; speedLabel='Fast — Mid-high'; } else if((ram||0)>=4){ tier=3; speedLabel='Medium'; } else { tier=2; speedLabel='Slow — Low RAM'; }
-      window.hefgeRealScan={ refresh_measured:refreshMeasured, refresh_raw:[r1,r2,r3], refresh_label:refreshLabel, gpu:gpu, ram_gb:ram, ram:ram, cpu_cores:cores, css_w:w, css_h:h, dpr:dpr, touch_points:touchPts, tier:tier, phone_tier:tier, speed_label:speedLabel, scanned_at:new Date().toISOString() };
+      let tier=3, speedLabel='Medium'; if(platform.isIOS && !ram){ if(refreshMeasured>=105){ tier=5; speedLabel='Fast — iPhone ProMotion'; } else if((cores||0)>=6){ tier=4; speedLabel='Fast — iPhone'; } else { tier=3; speedLabel='Medium — iPhone'; } } else if((ram||0)>=8 && (cores||0)>=8 && refreshMeasured>=90){ tier=5; speedLabel='Fast — High-end'; } else if((ram||0)>=6 && (cores||0)>=8){ tier=4; speedLabel='Fast — Mid-high'; } else if((ram||0)>=4){ tier=3; speedLabel='Medium'; } else { tier=2; speedLabel='Slow — Low RAM'; }
+      window.hefgeRealScan={ platform:platform.isIOS?'ios':(platform.isAndroid?'android':'web'), is_ios:platform.isIOS, is_android:platform.isAndroid, refresh_measured:refreshMeasured, refresh_raw:[r1,r2,r3], refresh_label:refreshLabel, gpu:gpu, ram_gb:ram, ram:ram, cpu_cores:cores, css_w:w, css_h:h, dpr:dpr, touch_points:touchPts, tier:tier, phone_tier:tier, speed_label:speedLabel, scanned_at:new Date().toISOString() };
       window.hefgeScan=window.hefgeRealScan;
       scannedPhone=window.hefgeRealScan;
       const set=(id,v)=>{ const el=document.getElementById(id); if(el) el.value=v; };
@@ -437,14 +454,14 @@ function initCustomize(){
       await new Promise(r=>setTimeout(r, 600));
       if(overlay) overlay.style.display='none';
       // Show results: MEASURED vs CONFIRM
-      if(resBox){ resBox.style.display='block'; resBox.innerHTML=`<div style="border:1px solid #00FF88;border-radius:10px;padding:12px;background:#04120B"><span class="badge green">✓ REAL SCAN DONE — ONLY WHAT BROWSER CAN SEE</span><h3 style="margin:8px 0 4px">MEASURED VALUES (not guessed)</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px">${[['REFRESH — 3 MEASUREMENTS', refreshLabel],['GPU (WEBGL)', gpu],['RAM (BROWSER BUCKET)', ram? ram+' GB':'Browser hides RAM'],['CPU CORES', cores||'Unknown'],['SCREEN PIXELS (REAL)', w+' x '+h+' px'],['PIXEL RATIO', dpr],['TOUCH POINTS', touchPts],['SPEED TIER', speedLabel]].map(([k,v])=>`<div style="background:#071A12;padding:8px;border-radius:8px"><div class="muted small" style="font-size:11px">${k}</div><b>${v}</b></div>`).join('')}</div><div style="margin-top:12px;background:#0A0A02;border:1px solid #FFC107;border-radius:8px;padding:10px"><b style="color:#FFC107">⚠ NOT MEASURED — YOU CONFIRM BELOW:</b><p class="muted small" style="margin:4px 0 0">Exact model + exact screen inches are hidden by the browser. We do NOT invent them. Type your model + tap your screen size below. That + your drag test is what makes it real.</p></div></div>`; }
+      if(resBox){ resBox.style.display='block'; resBox.innerHTML=`<div style="border:1px solid #00FF88;border-radius:10px;padding:12px;background:#04120B"><span class="badge green">✓ REAL SCAN DONE — ONLY WHAT BROWSER CAN SEE</span><h3 style="margin:8px 0 4px">MEASURED VALUES (not guessed)</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px">${[['REFRESH — 3 MEASUREMENTS', refreshLabel],['GPU (WEBGL)', gpu],['RAM (BROWSER BUCKET)', ram? ram+' GB':(platform.isIOS?'Safari hides RAM':'Browser hides RAM')],['CPU CORES', cores||'Unknown'],['SCREEN PIXELS (REAL)', w+' x '+h+' px'],['PIXEL RATIO', dpr],['TOUCH POINTS', touchPts],['SPEED TIER', speedLabel]].map(([k,v])=>`<div style="background:#071A12;padding:8px;border-radius:8px"><div class="muted small" style="font-size:11px">${k}</div><b>${v}</b></div>`).join('')}</div><div style="margin-top:12px;background:#0A0A02;border:1px solid #FFC107;border-radius:8px;padding:10px"><b style="color:#FFC107">⚠ NOT MEASURED — YOU CONFIRM BELOW:</b><p class="muted small" style="margin:4px 0 0">Exact model + exact screen inches are hidden by the browser. We do NOT invent them. Type your model + tap your screen size below. That + your drag test is what makes it real.</p></div></div>`; }
       if(again) again.style.display='inline-block';
       if(btn){ btn.textContent='REAL SCAN DONE ✓ — SCAN AGAIN'; btn.disabled=false; }
       // Show next steps
       const cp=document.getElementById('confirmPanel'); if(cp) cp.style.display='block';
       const dp=document.getElementById('dragTestPanel'); if(dp) dp.style.display='block';
       const gp=document.getElementById('generatePanel'); if(gp) gp.style.display='block';
-      if(card){ card.style.display='block'; const natTxt = window.hefgeNativeScan ? (window.hefgeNativeScan.brand+' '+window.hefgeNativeScan.model+' • '+window.hefgeNativeScan.screenInch+'" • '+window.hefgeNativeScan.totalRamGB+'GB • '+Math.round(window.hefgeNativeScan.refreshRate)+'Hz [REAL NATIVE]') : ''; card.innerHTML=`<div><span class="badge green">REAL SCAN • MEASURED ${window.hefgeNativeScan?'• NATIVE':''}</span><h3 style="margin:8px 0 4px">${natTxt|| (gpu+' • '+refreshMeasured+'Hz')}</h3><p class="muted" style="margin:0">${w}x${h} px • ${ram? ram+'GB':'RAM hidden'} • ${cores||'?'} cores</p></div>`; }
+      if(card){ card.style.display='block'; const natTxt = window.hefgeNativeScan ? (window.hefgeNativeScan.brand+' '+window.hefgeNativeScan.model+' • '+window.hefgeNativeScan.screenInch+'" • '+window.hefgeNativeScan.totalRamGB+'GB • '+Math.round(window.hefgeNativeScan.refreshRate)+'Hz [REAL NATIVE]') : ''; card.innerHTML=`<div><span class="badge green">REAL SCAN • MEASURED ${window.hefgeNativeScan?'• NATIVE':''}</span><h3 style="margin:8px 0 4px">${natTxt|| (gpu+' • '+refreshMeasured+'Hz')}</h3><p class="muted" style="margin:0">${w}x${h} px • ${ram? ram+'GB':(platform.isIOS?'RAM hidden by Safari':'RAM hidden')} • ${cores||'?'} cores</p></div>`; }
       document.getElementById('confirmPanel')?.scrollIntoView({behavior:'smooth'});
     }catch(e){
       if(overlay) overlay.style.display='none';
@@ -743,20 +760,33 @@ function hefgeRenderResultDownload(btn, settings, label){
   if(!btn) return; btn.onclick=()=>{ if(window.hefgeDownload) window.hefgeDownload(settings, label||'PAID'); else { const txt=JSON.stringify(settings,null,2); const blob=new Blob([txt],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='HEFGE-settings.txt'; a.click(); } };
 }
 
-// --- HEFGE PWA: Install App ---
+// --- HEFGE PWA: Install App (Android + iPhone) ---
 let hefgeDeferredPrompt=null;
 window.addEventListener('beforeinstallprompt', (e)=>{ e.preventDefault(); hefgeDeferredPrompt=e; const b=document.getElementById('installBanner'); if(b) b.style.display='block'; });
 window.addEventListener('appinstalled', ()=>{ const b=document.getElementById('installBanner'); if(b) b.style.display='none'; });
+function hefgeInstallSteps(){
+  const p=hefgePlatform();
+  if(p.isIOS) return 'On iPhone Safari: tap <b>Share</b> button → <b>Add to Home Screen</b> → turn on <b>Open as Web App</b> → tap <b>Add</b>. HEFGE icon will open like an app.';
+  if(p.isAndroid) return 'On Android Chrome: tap <b>⋮ menu</b> → <b>Add to Home screen</b> → <b>Install</b>. Or download the APK for real native scan.';
+  return 'Open HEFGE on your Android or iPhone browser, then use <b>Add to Home Screen / Install</b> from the browser menu.';
+}
 document.addEventListener('DOMContentLoaded', ()=>{
+  const p=hefgePlatform();
+  const banner=document.getElementById('installBanner');
   const ib=document.getElementById('installBtn');
-  if(ib) ib.onclick=async()=>{
-    if(hefgeDeferredPrompt){ hefgeDeferredPrompt.prompt(); const ch=await hefgeDeferredPrompt.userChoice; hefgeDeferredPrompt=null; if(ch.outcome==='accepted'){ const b=document.getElementById('installBanner'); if(b) b.style.display='none'; } }
-    else { const h=document.getElementById('installHint'); if(h) h.style.display='block'; ib.textContent='SEE STEPS BELOW ↓'; }
-  };
-  // Show install banner on Android even without prompt, so user knows it is an app
-  if(/Android/i.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches){
-    const b=document.getElementById('installBanner'); if(b && !hefgeDeferredPrompt) b.style.display='block';
+  const hint=document.getElementById('installHint');
+  const title=document.getElementById('installTitle');
+  const text=document.getElementById('installText');
+  if(banner && !p.isStandalone && !p.isNative && (p.isIOS || p.isAndroid)){
+    banner.style.display='block';
+    if(title) title.textContent=p.isIOS?'📱 INSTALL HEFGE ON IPHONE':'📱 INSTALL HEFGE AS AN APP';
+    if(text) text.textContent=p.isIOS?'Add HEFGE to Home Screen. Opens like an app, same account and settings.':'Add to home screen — opens like an app.';
+    if(ib) ib.textContent=p.isIOS?'HOW TO INSTALL':'INSTALL APP';
   }
+  if(ib) ib.onclick=async()=>{
+    if(hefgeDeferredPrompt){ hefgeDeferredPrompt.prompt(); const ch=await hefgeDeferredPrompt.userChoice; hefgeDeferredPrompt=null; if(ch.outcome==='accepted' && banner){ banner.style.display='none'; } }
+    else if(hint){ hint.innerHTML=hefgeInstallSteps(); hint.style.display='block'; ib.textContent='SEE STEPS BELOW ↓'; }
+  };
   // Manual phone list toggle
   const mt=document.getElementById('manualToggleBtn');
   if(mt) mt.onclick=()=>{ const w=document.getElementById('manualPhoneWrap'); if(w){ const show=w.style.display==='none'; w.style.display=show?'block':'none'; mt.textContent=show?'HIDE PHONE LIST':'SHOW PHONE LIST'; } };
