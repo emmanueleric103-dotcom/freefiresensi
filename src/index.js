@@ -1,7 +1,7 @@
-// HEFGE Sensitivity Lab - Worker (JWT FIX)
+// HEFGE Sensitivity Lab - Worker v21 PAYPAL + PAYSTACK
 // FIX: login and /api/orders now use ONE token format. Old tokens with id / user_id / sub all accepted.
 // Exp accepted in seconds OR milliseconds. No D1 wipe. No auto-migrate.
-const HEFGE_APP_VERSION='1.2.0'; const HEFGE_APP_BUILD=12; const HEFGE_MIN_VERSION='1.0.0'; const HEFGE_APK_URL='https://github.com/emmanueleric103-dotcom/freefiresensi/releases/latest/download/hefge-debug.apk'; const HEFGE_CHANGELOG=['Real native scan - now reads your real phone model, screen inches, RAM, refresh rate','Permission sheet before scan - you approve before we read your phone','Compound engine v5 - per-user, per-phone sensitivity, never the same','Pro > Standard > Free - Pro gets full hardware + drag + fine tuning','Download page + outdated warning in app','REGENERATE ₦200 - fix old sensitivity that stopped working','PRO is ₦500 only - Standard removed'];
+const HEFGE_APP_VERSION='1.2.0'; const HEFGE_APP_BUILD=12; const HEFGE_MIN_VERSION='1.0.0'; const HEFGE_APK_URL='https://github.com/emmanueleric103-dotcom/freefiresensi/releases/latest/download/hefge-debug.apk'; const HEFGE_CHANGELOG=['Real native scan - now reads your real phone model, screen inches, RAM, refresh rate','Permission sheet before scan - you approve before we read your phone','Compound engine v5 - per-user, per-phone sensitivity, never the same','Pro > Standard > Free - Pro gets full hardware + drag + fine tuning','Download page + outdated warning in app','REGENERATE ₦200 - fix old sensitivity that stopped working','PRO is ₦500 only - Standard removed','PayPal international checkout - PRO $2.99 / REGENERATE $1.99'];
 const HEFGE_ROBOTS_TXT = 'User-agent: *\nAllow: /\nDisallow: /login\nDisallow: /register\nDisallow: /account\nDisallow: /admin\nDisallow: /adjust\nDisallow: /api/\nDisallow: /*?*\nAllow: /free-fire-sensitivity-calculator\nAllow: /free-fire-sensitivity-guide\nAllow: /best-free-fire-sensitivity-android\nAllow: /free-fire-headshot-settings\nAllow: /free-fire-sensitivity-4gb-ram-headshot\nAllow: /free-fire-sensitivity-infinix-hot\nAllow: /customize\nAllow: /packages\nAllow: /regenerate\nAllow: /download\nAllow: /faq\nAllow: /about\n\nSitemap: https://freefiresensitivity.hefge.cloud/sitemap.xml\n';
 const HEFGE_SITEMAP_XML = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>https://freefiresensitivity.hefge.cloud/</loc><lastmod>2026-12-14</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/customize</loc><lastmod>2026-12-14</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/packages</loc><lastmod>2026-12-14</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-calculator</loc><lastmod>2026-12-14</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/best-free-fire-sensitivity-android</loc><lastmod>2026-12-14</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-headshot-settings</loc><lastmod>2026-12-14</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-guide</loc><lastmod>2026-12-14</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/download</loc><lastmod>2026-12-14</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/faq</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/about</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/privacy</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/terms</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/regenerate</loc><lastmod>2026-12-22</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n</urlset>\n';
 function contentTypeFor(p){ if(p.endsWith('.html')) return 'text/html; charset=utf-8'; if(p.endsWith('.js')) return 'application/javascript; charset=utf-8'; if(p.endsWith('.css')) return 'text/css; charset=utf-8'; if(p.endsWith('.xml')) return 'application/xml; charset=utf-8'; if(p.endsWith('.txt')) return 'text/plain; charset=utf-8'; if(p.endsWith('.json')) return 'application/json; charset=utf-8'; if(p.endsWith('.svg')) return 'image/svg+xml'; return 'application/octet-stream'; }
@@ -94,6 +94,94 @@ async function sha256Hex(password){
 
 function getPaystackSecret(env){ return env.PAYSTACK_LIVE_SECRET_KEY || env.PAYSTACK_SECRET_KEY || env.PAYSTACK_LIVE_SECRET || env.PAYSTACK_SECRET || env.PAYSTACK_LIVE || env.PAYSTACK_KEY || ''; }
 function getPaystackPublic(env){ return env.PAYSTACK_LIVE_PUBLIC_KEY || env.PAYSTACK_PUBLIC_KEY || env.PAYSTACK_LIVE_PUBLIC || env.PAYSTACK_PUBLIC || env.PAYSTACK_LIVE || ''; }
+
+// ===== v21 PAYPAL (server-side Orders v2) =====
+// Browser only receives Client ID + PayPal order ID. Secret stays in Cloudflare.
+// Server sets USD price, captures on server, verifies amount/currency/custom_id before unlock.
+function paypalEnvName(env){ return String(env.PAYPAL_ENV||'live').toLowerCase()==='sandbox' ? 'sandbox' : 'live'; }
+function paypalBase(env){ return paypalEnvName(env)==='sandbox' ? 'https://api-m.sandbox.paypal.com' : 'https://api-m.paypal.com'; }
+function paypalConfigured(env){ return !!(env.PAYPAL_CLIENT_ID && env.PAYPAL_SECRET); }
+async function paypalAccessToken(env){
+  if(!paypalConfigured(env)) throw new Error('PayPal not configured on Worker');
+  const res=await fetch(paypalBase(env)+'/v1/oauth2/token', {method:'POST', headers:{Authorization:'Basic '+btoa(env.PAYPAL_CLIENT_ID+':'+env.PAYPAL_SECRET), 'Content-Type':'application/x-www-form-urlencoded'}, body:'grant_type=client_credentials'});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok || !data.access_token) throw new Error(data.error_description || data.error || 'PayPal authentication failed');
+  return data.access_token;
+}
+async function paypalApi(env, path, options){
+  options=options||{};
+  const token=await paypalAccessToken(env);
+  const headers={Authorization:'Bearer '+token, 'Content-Type':'application/json', Prefer:'return=representation'};
+  if(options.requestId) headers['PayPal-Request-Id']=options.requestId;
+  const res=await fetch(paypalBase(env)+path, {method:options.method||'GET', headers, body:options.data?JSON.stringify(options.data):undefined});
+  const data=await res.json().catch(()=>({}));
+  return {status:res.status, ok:res.ok, data};
+}
+function paypalError(data, fallback){
+  try{
+    const issue=data && data.details && data.details[0];
+    return (issue && (issue.description || issue.issue)) || (data && (data.message || data.error_description || data.error)) || fallback;
+  }catch(e){ return fallback; }
+}
+let hefgePaymentColumnsReady=false;
+async function ensurePaymentColumns(env){
+  if(hefgePaymentColumnsReady || !env.DB) return;
+  const cols=[
+    'ALTER TABLE orders ADD COLUMN paystack_reference TEXT',
+    'ALTER TABLE orders ADD COLUMN payment_provider TEXT',
+    'ALTER TABLE orders ADD COLUMN payment_currency TEXT',
+    'ALTER TABLE orders ADD COLUMN payment_amount_cents INTEGER',
+    'ALTER TABLE orders ADD COLUMN paypal_order_id TEXT',
+    'ALTER TABLE orders ADD COLUMN paypal_capture_id TEXT',
+    'ALTER TABLE orders ADD COLUMN paid_at TEXT'
+  ];
+  for(const sql of cols){ try{ await env.DB.prepare(sql).run(); }catch(e){} }
+  hefgePaymentColumnsReady=true;
+}
+async function ensurePaidResult(env, order){
+  let existing=null;
+  try{ existing=await env.DB.prepare('SELECT id FROM generated_results WHERE order_id=?').bind(order.id).first(); }catch(e){}
+  if(!existing){ try{ existing=await env.DB.prepare('SELECT id FROM results WHERE order_id=?').bind(order.id).first(); }catch(e){} }
+  if(existing) return;
+  const input=order.device_input_json?JSON.parse(order.device_input_json):{};
+  const settings=order.product_id==='prod_regenerate'?calcRegenerate(input):calcEngine(input, order.product_id==='prod_pro'?'pro':'standard');
+  const rid=genId('res');
+  try{
+    await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)')
+      .bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v4.0', new Date().toISOString()).run();
+  }catch(e1){
+    try{
+      await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)')
+        .bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v4.0', new Date().toISOString()).run();
+    }catch(e2){}
+  }
+}
+async function markOrderPaid(env, order, details){
+  details=details||{};
+  await ensurePaymentColumns(env);
+  if(order.status!=='paid'){
+    await env.DB.prepare('UPDATE orders SET status=?, payment_provider=?, payment_currency=?, payment_amount_cents=?, paypal_order_id=?, paypal_capture_id=?, paid_at=? WHERE id=?')
+      .bind('paid', details.provider||order.payment_provider||null, details.currency||order.payment_currency||null,
+        details.amount_cents!=null?details.amount_cents:(order.payment_amount_cents!=null?order.payment_amount_cents:null),
+        details.paypal_order_id||order.paypal_order_id||null, details.paypal_capture_id||order.paypal_capture_id||null,
+        new Date().toISOString(), order.id).run();
+    order={...order, status:'paid', payment_provider:details.provider||order.payment_provider, payment_currency:details.currency||order.payment_currency,
+      payment_amount_cents:details.amount_cents!=null?details.amount_cents:order.payment_amount_cents,
+      paypal_order_id:details.paypal_order_id||order.paypal_order_id, paypal_capture_id:details.paypal_capture_id||order.paypal_capture_id};
+  }
+  await ensurePaidResult(env, order);
+  return order;
+}
+function verifyPayPalCapture(data, order, expectedUsd){
+  const unit=data && data.purchase_units && data.purchase_units[0];
+  const capture=unit && unit.payments && unit.payments.captures && unit.payments.captures[0];
+  if(!unit || !capture) return {ok:false, error:'PayPal capture not found. Payment not unlocked.'};
+  if(unit.custom_id!==order.id && unit.reference_id!==order.id) return {ok:false, error:'PayPal order does not match this HEFGE order.'};
+  if(capture.status!=='COMPLETED') return {ok:false, pending:capture.status==='PENDING', error:'PayPal payment is '+String(capture.status||'not completed')+'. Not unlocked yet.'};
+  const amt=capture.amount||{};
+  if(amt.currency_code!=='USD' || Number(amt.value)!==Number(expectedUsd)) return {ok:false, error:'PayPal amount/currency mismatch. Not unlocked.'};
+  return {ok:true, capture};
+}
 function getAdminToken(env){ return env.ADMIN_SETUP_TOKEN || env.ADMIN_SETUP || ''; }
 async function verifyPassword(password, stored, storedSalt){
   try{
@@ -377,8 +465,8 @@ function calcEngine(input, tier){
 // FREE = watch ad. PRO = ₦500. REGENERATE = ₦200. Standard/Basic removed.
 const HEFGE_PRODUCTS={
   prod_free:{id:'prod_free',slug:'free',name:'FREE',description:'Watch 1 ad to unlock your calibrated profile.',price_kobo:0,features:['All 6 settings','Watch 1 ad (60s)','Adjust = 1 ad each']},
-  prod_pro:{id:'prod_pro',slug:'pro',name:'PRO',description:'Full profile + DPI + HUD + 5 free adjusts. No ads.',price_kobo:50000,features:['All 6 settings + DPI + HUD','5 free adjusts','No ads']},
-  prod_regenerate:{id:'prod_regenerate',slug:'regenerate',name:'REGENERATE',description:'Fix old sensitivity that stopped working. Corrected from your current numbers.',price_kobo:20000,features:['Uses your old numbers','Fixes flying / body / shaking / slow','Saved in My Account']}
+  prod_pro:{id:'prod_pro',slug:'pro',name:'PRO',description:'Full profile + DPI + HUD + 5 free adjusts. No ads.',price_kobo:50000,price_usd:'2.99',price_usd_cents:299,features:['All 6 settings + DPI + HUD','5 free adjusts','No ads']},
+  prod_regenerate:{id:'prod_regenerate',slug:'regenerate',name:'REGENERATE',description:'Fix old sensitivity that stopped working. Corrected from your current numbers.',price_kobo:20000,price_usd:'1.99',price_usd_cents:199,features:['Uses your old numbers','Fixes flying / body / shaking / slow','Saved in My Account']}
 };
 function productFor(id){ return HEFGE_PRODUCTS[String(id||'')]||null; }
 async function ensureProducts(env){
@@ -571,17 +659,20 @@ async function handleApi(request, env, url){
     const product=productFor(product_id);
     if(!product) return json({ok:false, error:'That package was removed. Choose FREE, PRO ₦500, or REGENERATE ₦200.'}, 400);
     if(product.id==='prod_free') return json({ok:false, error:'FREE needs no payment. Watch 1 ad on Customize to unlock.'}, 400);
-    await ensureProducts(env);
+    await ensureProducts(env); await ensurePaymentColumns(env);
     const orderId=genId('ord');
     await env.DB.prepare('INSERT INTO orders (id, user_id, customer_email, product_id, product_name_snapshot, price_kobo, status, device_input_json, created_at) VALUES (?,?,?,?,?,?,?,?,?)').bind(orderId, user.id, user.email, product.id, product.name, product.price_kobo, 'pending', JSON.stringify(body.device_input||{}), new Date().toISOString()).run();
-    return json({ok:true, order:{id:orderId, product_name:product.name, product_id:product.id, price_kobo:product.price_kobo, price_naira: product.price_kobo/100, status:'pending'}});
+    return json({ok:true, order:{id:orderId, product_name:product.name, product_id:product.id, price_kobo:product.price_kobo, price_naira: product.price_kobo/100, price_usd:product.price_usd||null, status:'pending'}});
   }
   // --- PAYMENTS INITIATE ---
   if(path==='/api/payments/initiate' && method==='POST'){
     const {user}=await getCustomer(request, env, body.token);
     if(!user) return json({ok:false, error:'Sign in to pay'}, 401);
+    await ensurePaymentColumns(env);
     let order=await env.DB.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').bind(body.order_id, user.id).first();
     if(!order) return json({ok:false, error:'Order not found'}, 404);
+    if(order.status==='paid') return json({ok:false, error:'This order is already paid. Open My Account.'}, 400);
+    if(order.status==='cancelled') return json({ok:false, error:'This order was cancelled. Create a new order.'}, 400);
     // v17 price guard: old pending PRO orders saved at ₦1,000 / Standard must charge ₦500 now.
     const expected=productFor(order.product_id)||HEFGE_PRODUCTS.prod_pro;
     if(order.product_id!==expected.id || order.price_kobo!==expected.price_kobo){
@@ -590,12 +681,95 @@ async function handleApi(request, env, url){
     }
     const secret=getPaystackSecret(env);
     if(!secret) return json({ok:false, error:'Paystack not configured on Worker', reference: order.id});
+    try{ await env.DB.prepare('UPDATE orders SET payment_provider=?, payment_currency=?, payment_amount_cents=? WHERE id=?').bind('paystack','NGN',order.price_kobo,order.id).run(); }catch(e){}
     const reference='HEFGE-'+order.id+'-'+Date.now();
     const res=await fetch('https://api.paystack.co/transaction/initialize', {method:'POST', headers:{Authorization:'Bearer '+secret, 'Content-Type':'application/json'}, body: JSON.stringify({email:user.email, amount: order.price_kobo, reference, callback_url: (env.PUBLIC_URL||'https://freefiresensitivity.hefge.cloud')+'/api/payments/callback', metadata:{order_id:order.id, user_id:user.id}})});
     const data=await res.json();
     if(!data.status) return json({ok:false, error:data.message||'Paystack init failed', reference}, 400);
     try{ await env.DB.prepare('UPDATE orders SET paystack_reference=? WHERE id=?').bind(reference, order.id).run(); }catch(e){ try{ await env.DB.prepare('ALTER TABLE orders ADD COLUMN paystack_reference TEXT').run(); await env.DB.prepare('UPDATE orders SET paystack_reference=? WHERE id=?').bind(reference, order.id).run(); }catch(e2){ /* column will be added by SQL, order_id is inside reference so callback can still find it */ } }
     return json({ok:true, checkout_url: data.data.authorization_url, reference});
+  }
+  // --- PAYPAL CONFIG (signed-in only; Client ID is public, Secret never leaves Worker) ---
+  if(path==='/api/payments/paypal/config' && method==='GET'){
+    const {user}=await getCustomer(request, env, null);
+    if(!user) return json({ok:false, error:'Sign in to pay'}, 401);
+    if(!paypalConfigured(env)) return json({ok:false, error:'PayPal not configured on Worker. Add PAYPAL_CLIENT_ID + PAYPAL_SECRET, then redeploy.'}, 503);
+    return json({ok:true, client_id:env.PAYPAL_CLIENT_ID, env:paypalEnvName(env), currency:'USD', prices:{prod_pro:HEFGE_PRODUCTS.prod_pro.price_usd, prod_regenerate:HEFGE_PRODUCTS.prod_regenerate.price_usd}});
+  }
+  // --- PAYPAL CREATE ORDER (server sets price from product, browser cannot change it) ---
+  if(path==='/api/payments/paypal/create' && method==='POST'){
+    const {user}=await getCustomer(request, env, body.token);
+    if(!user) return json({ok:false, error:'Sign in to pay'}, 401);
+    if(!paypalConfigured(env)) return json({ok:false, error:'PayPal not configured on Worker'}, 503);
+    await ensurePaymentColumns(env);
+    let order=await env.DB.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').bind(body.order_id, user.id).first();
+    if(!order) return json({ok:false, error:'Order not found'}, 404);
+    if(order.status==='paid') return json({ok:false, error:'This order is already paid. Open My Account.'}, 400);
+    if(order.status==='cancelled') return json({ok:false, error:'This order was cancelled. Create a new order.'}, 400);
+    const product=productFor(order.product_id);
+    if(!product || !product.price_usd) return json({ok:false, error:'PayPal is only for PRO $2.99 or REGENERATE $1.99.'}, 400);
+    // Price guard: old pending orders must use today's server price.
+    if(order.price_kobo!==product.price_kobo){
+      try{ await env.DB.prepare('UPDATE orders SET product_name_snapshot=?, price_kobo=? WHERE id=?').bind(product.name, product.price_kobo, order.id).run(); }catch(e){}
+      order={...order, product_name_snapshot:product.name, price_kobo:product.price_kobo};
+    }
+    const base=env.PUBLIC_URL||'https://freefiresensitivity.hefge.cloud';
+    let created;
+    try{
+      created=await paypalApi(env, '/v2/checkout/orders', {method:'POST', requestId:'hefge-create-'+order.id+'-'+Date.now(), data:{
+        intent:'CAPTURE',
+        purchase_units:[{
+          reference_id:order.id,
+          custom_id:order.id,
+          invoice_id:order.id+'-'+Date.now(),
+          description:'HEFGE '+product.name+' Free Fire sensitivity profile',
+          amount:{currency_code:'USD', value:product.price_usd}
+        }],
+        application_context:{brand_name:'HEFGE Sensitivity Lab', shipping_preference:'NO_SHIPPING', user_action:'PAY_NOW',
+          return_url:base+(product.id==='prod_regenerate'?'/regenerate.html':'/account.html'),
+          cancel_url:base+(product.id==='prod_regenerate'?'/regenerate.html':'/customize.html')}
+      }});
+    }catch(e){ return json({ok:false, error:'PayPal connection failed: '+e.message}, 502); }
+    if(!created.ok || !created.data.id) return json({ok:false, error:paypalError(created.data,'PayPal could not create checkout')}, 400);
+    try{ await env.DB.prepare('UPDATE orders SET payment_provider=?, payment_currency=?, payment_amount_cents=?, paypal_order_id=? WHERE id=?')
+      .bind('paypal','USD',product.price_usd_cents,created.data.id,order.id).run(); }catch(e){}
+    return json({ok:true, paypal_order_id:created.data.id, client_id:env.PAYPAL_CLIENT_ID, env:paypalEnvName(env), currency:'USD', amount:product.price_usd, order_id:order.id});
+  }
+  // --- PAYPAL CAPTURE (server captures + verifies before unlock; idempotent) ---
+  if(path==='/api/payments/paypal/capture' && method==='POST'){
+    const {user}=await getCustomer(request, env, body.token);
+    if(!user) return json({ok:false, error:'Sign in to pay'}, 401);
+    if(!paypalConfigured(env)) return json({ok:false, error:'PayPal not configured on Worker'}, 503);
+    await ensurePaymentColumns(env);
+    let order=await env.DB.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').bind(body.order_id, user.id).first();
+    if(!order) return json({ok:false, error:'Order not found'}, 404);
+    const product=productFor(order.product_id);
+    if(!product || !product.price_usd) return json({ok:false, error:'Invalid PayPal product'}, 400);
+    const paypalOrderId=String(body.paypal_order_id||order.paypal_order_id||'');
+    if(!paypalOrderId) return json({ok:false, error:'Missing PayPal order ID'}, 400);
+    if(order.paypal_order_id && order.paypal_order_id!==paypalOrderId) return json({ok:false, error:'PayPal order does not match this HEFGE order.'}, 400);
+    if(order.status==='paid'){
+      await ensurePaidResult(env, order);
+      return json({ok:true, already_paid:true, order_id:order.id, product_id:order.product_id, redirect_url:(order.product_id==='prod_regenerate'?'/regenerate.html':'/account.html')+'?payment=success&provider=paypal&order_id='+encodeURIComponent(order.id)});
+    }
+    let captured;
+    try{
+      captured=await paypalApi(env, '/v2/checkout/orders/'+encodeURIComponent(paypalOrderId)+'/capture', {method:'POST', requestId:'hefge-capture-'+paypalOrderId, data:{}});
+      // If buyer already captured / browser retried, fetch the order and verify the existing capture.
+      if(!captured.ok){
+        const already=JSON.stringify(captured.data||{}).includes('ORDER_ALREADY_CAPTURED');
+        if(already){
+          const fetched=await paypalApi(env, '/v2/checkout/orders/'+encodeURIComponent(paypalOrderId), {method:'GET'});
+          if(fetched.ok) captured=fetched;
+        }
+      }
+    }catch(e){ return json({ok:false, error:'PayPal capture connection failed: '+e.message}, 502); }
+    if(!captured.ok) return json({ok:false, error:paypalError(captured.data,'PayPal capture failed. Nothing unlocked.')}, 400);
+    const check=verifyPayPalCapture(captured.data, order, product.price_usd);
+    if(!check.ok) return json({ok:false, pending:!!check.pending, error:check.error}, check.pending?202:400);
+    order=await markOrderPaid(env, order, {provider:'paypal', currency:'USD', amount_cents:product.price_usd_cents, paypal_order_id:paypalOrderId, paypal_capture_id:check.capture.id});
+    return json({ok:true, order_id:order.id, product_id:order.product_id, capture_id:check.capture.id,
+      redirect_url:(order.product_id==='prod_regenerate'?'/regenerate.html':'/account.html')+'?payment=success&provider=paypal&order_id='+encodeURIComponent(order.id)});
   }
   // --- PAYMENTS CALLBACK (Paystack redirects here) ---
   if(path==='/api/payments/callback' && method==='GET'){
@@ -608,13 +782,8 @@ async function handleApi(request, env, url){
       if(verified){
         let order=null; try{ order=await env.DB.prepare('SELECT * FROM orders WHERE paystack_reference=?').bind(reference).first(); }catch(e){} if(!order && reference.startsWith('HEFGE-')){ const oid=reference.slice(6).replace(/-\d+$/,''); try{ order=await env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(oid).first(); }catch(e){} }
         if(order){ paidProduct=order.product_id||''; paidOrderId=order.id||''; }
-        if(order && order.status!=='paid'){
-          await env.DB.prepare('UPDATE orders SET status=? WHERE id=?').bind('paid', order.id).run();
-          const input=order.device_input_json?JSON.parse(order.device_input_json):{};
-          const settings=order.product_id==='prod_regenerate'?calcRegenerate(input):calcEngine(input, order.product_id==='prod_pro'?'pro':'standard');
-          const rid=genId('res');
-          try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v4.0', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v4.0', new Date().toISOString()).run(); }catch(e2){} }
-        }
+        if(order && (Number(d.data.amount)!==Number(order.price_kobo) || d.data.currency!=='NGN')) verified=false;
+        if(order && verified) await markOrderPaid(env, order, {provider:'paystack', currency:'NGN', amount_cents:order.price_kobo});
       }
     }
     const base=env.PUBLIC_URL||'https://freefiresensitivity.hefge.cloud';
@@ -633,12 +802,8 @@ async function handleApi(request, env, url){
         const d=await r.json();
         if(d.status && d.data.status==='success'){
           let order=null; try{ order=await env.DB.prepare('SELECT * FROM orders WHERE paystack_reference=?').bind(ref).first(); }catch(e){} if(!order && ref.startsWith('HEFGE-')){ const oid=ref.slice(6).replace(/-\d+$/,''); try{ order=await env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(oid).first(); }catch(e){} }
-          if(order && order.status!=='paid'){
-            await env.DB.prepare('UPDATE orders SET status=? WHERE id=?').bind('paid', order.id).run();
-            const input=order.device_input_json?JSON.parse(order.device_input_json):{};
-            const settings=order.product_id==='prod_regenerate'?calcRegenerate(input):calcEngine(input, order.product_id==='prod_pro'?'pro':'standard');
-            const rid=genId('res');
-            try{ await env.DB.prepare('INSERT INTO generated_results (id, order_id, user_id, profile_name, settings_json, explanation_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), JSON.stringify(settings.explanations||[]), 'v4.0', new Date().toISOString()).run(); }catch(e1){ try{ await env.DB.prepare('INSERT INTO results (id, order_id, user_id, profile_name, settings_json, engine_version, created_at) VALUES (?,?,?,?,?,?,?)').bind(rid, order.id, order.user_id, order.product_name_snapshot+' Profile', JSON.stringify(settings), 'v4.0', new Date().toISOString()).run(); }catch(e2){} }
+          if(order && Number(d.data.amount)===Number(order.price_kobo) && d.data.currency==='NGN'){
+            await markOrderPaid(env, order, {provider:'paystack', currency:'NGN', amount_cents:order.price_kobo});
           }
         }
       }
@@ -668,21 +833,23 @@ async function handleApi(request, env, url){
   if(path==='/api/admin/overview' && method==='GET'){
     const admin=await getAdmin(request, env);
     if(!admin) return json({ok:false, error:'Admin sign in required'}, 401);
-    const rev=await env.DB.prepare("SELECT COALESCE(SUM(price_kobo),0) as total FROM orders WHERE status='paid'").first();
+    await ensurePaymentColumns(env);
+    const rev=await env.DB.prepare("SELECT COALESCE(SUM(price_kobo),0) as total FROM orders WHERE status='paid' AND COALESCE(payment_provider,'paystack')<>'paypal'").first();
+    const revUsd=await env.DB.prepare("SELECT COALESCE(SUM(payment_amount_cents),0) as total FROM orders WHERE status='paid' AND payment_provider='paypal'").first();
     const today=await env.DB.prepare("SELECT COALESCE(SUM(price_kobo),0) as total FROM orders WHERE status='paid' AND date(created_at)=date('now')").first();
     const cust=await env.DB.prepare('SELECT COUNT(*) as c FROM users').first();
     const recent=await env.DB.prepare('SELECT o.*, u.email as customer_email FROM orders o LEFT JOIN users u ON u.id=o.user_id ORDER BY o.created_at DESC LIMIT 10').all();
     await ensureUserSeen(env);
     let usersList=[];
     try{ const ur=await env.DB.prepare("SELECT u.id,u.email,u.display_name,u.created_at,u.last_seen_at,COUNT(o.id) AS orders_count,SUM(CASE WHEN o.status='paid' THEN 1 ELSE 0 END) AS paid_count,MAX(o.created_at) AS last_order_at FROM users u LEFT JOIN orders o ON o.user_id=u.id GROUP BY u.id ORDER BY COALESCE(u.last_seen_at,u.created_at) DESC LIMIT 100").all(); usersList=ur.results||[]; }catch(e){}
-    return json({ok:true, overview:{total_revenue_kobo: rev.total||0, today_revenue_kobo: today.total||0, total_customers: cust.c||0, recent_orders: recent.results, users: usersList, paystack_mode: env.PAYSTACK_MODE||'live', paystack_configured: !!getPaystackSecret(env)}});
+    return json({ok:true, overview:{total_revenue_kobo: rev.total||0, today_revenue_kobo: today.total||0, total_customers: cust.c||0, recent_orders: recent.results, users: usersList, paystack_mode: env.PAYSTACK_MODE||'live', paystack_configured: !!getPaystackSecret(env), paypal_revenue_cents: revUsd.total||0, paypal_env: paypalEnvName(env), paypal_configured: paypalConfigured(env)}});
   }
   if(path==='/api/admin/config/payment' && method==='GET'){
     const admin=await getAdmin(request, env);
     if(!admin) return json({ok:false, error:'Admin sign in required'}, 401);
     const pub=getPaystackPublic(env);
     const masked=pub? pub.slice(0,7)+'...'+pub.slice(-4) : 'not set';
-    return json({ok:true, config:{mode: env.PAYSTACK_MODE||'live', configured: !!(env.PAYSTACK_LIVE_SECRET_KEY||env.PAYSTACK_SECRET_KEY), public_key_masked: masked, callback_url:'https://freefiresensitivity.hefge.cloud/api/payments/callback', webhook_url:'https://freefiresensitivity.hefge.cloud/api/payments/webhook/paystack', note:'Secrets never shown.'}});
+    return json({ok:true, config:{mode: env.PAYSTACK_MODE||'live', configured: !!(env.PAYSTACK_LIVE_SECRET_KEY||env.PAYSTACK_SECRET_KEY), public_key_masked: masked, callback_url:'https://freefiresensitivity.hefge.cloud/api/payments/callback', webhook_url:'https://freefiresensitivity.hefge.cloud/api/payments/webhook/paystack', note:'Secrets never shown.', paypal:{configured:paypalConfigured(env), env:paypalEnvName(env), client_id_set:!!env.PAYPAL_CLIENT_ID, secret_set:!!env.PAYPAL_SECRET, prices:{prod_pro:HEFGE_PRODUCTS.prod_pro.price_usd, prod_regenerate:HEFGE_PRODUCTS.prod_regenerate.price_usd}}}});
   }
 
 
@@ -700,7 +867,7 @@ async function handleApi(request, env, url){
   // --- PAYSTACK STATUS (public, no secret revealed) ---
   if(path==='/api/payments/status' && method==='GET'){
     const secret=getPaystackSecret(env);
-    return json({ok:true, configured: !!secret, mode: env.PAYSTACK_MODE||'live', public_key_set: !!getPaystackPublic(env)});
+    return json({ok:true, configured: !!secret, paystack_configured: !!secret, mode: env.PAYSTACK_MODE||'live', public_key_set: !!getPaystackPublic(env), paypal_configured: paypalConfigured(env), paypal_env: paypalEnvName(env), paypal_prices:{prod_pro:HEFGE_PRODUCTS.prod_pro.price_usd, prod_regenerate:HEFGE_PRODUCTS.prod_regenerate.price_usd}});
   }
   // --- OWNER RESET (no old password needed, uses ADMIN_SETUP_TOKEN) ---
   // POST /api/auth/reset-password  {setup_token, email, new_password}

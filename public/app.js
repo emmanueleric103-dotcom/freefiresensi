@@ -119,7 +119,86 @@ function esc(s){return String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&l
 async function api(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=getToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON - API not reachable'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error - could not reach HEFGE server. Check internet.'}}; } }
 async function apiAdmin(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=adminToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error'}}; } }
 
-async function hefgeCompleteOrder(orderId, btn){ if(btn) btn.textContent='STARTING...'; try{ const {data}=await api('/api/payments/initiate',{method:'POST', body:JSON.stringify({order_id:orderId})}); if(data && data.ok && data.checkout_url){ location.href=data.checkout_url; return; } alert((data&&data.error)||'Paystack not connected yet. Check Cloudflare secrets then Redeploy.'); }catch(e){ alert('Paystack not connected yet.'); } if(btn) btn.textContent='COMPLETE PAYMENT'; }
+// ===== v21 PAYMENT CHOICE: Paystack Nigeria / PayPal International =====
+const HEFGE_PAYPAL_PRICES={prod_pro:'2.99', prod_regenerate:'1.99'};
+function hefgeOrderUsd(order){ return (order && (order.price_usd || HEFGE_PAYPAL_PRICES[order.product_id])) || ''; }
+async function hefgeStartPaystack(orderId, statusEl){
+  if(statusEl) statusEl.textContent='Opening secure Paystack checkout…';
+  try{
+    const {data}=await api('/api/payments/initiate',{method:'POST', body:JSON.stringify({order_id:orderId})});
+    if(data && data.ok && data.checkout_url){ location.href=data.checkout_url; return; }
+    if(statusEl) statusEl.textContent=(data&&data.error)||'Paystack could not start. Try PayPal or try again.';
+    else alert((data&&data.error)||'Paystack could not start.');
+  }catch(e){ if(statusEl) statusEl.textContent='Network error starting Paystack. Try again.'; }
+}
+let hefgePayPalSdkPromise=null;
+function hefgeLoadPayPalSdk(clientId){
+  if(window.paypal && window.paypal.Buttons) return Promise.resolve(window.paypal);
+  if(hefgePayPalSdkPromise) return hefgePayPalSdkPromise;
+  hefgePayPalSdkPromise=new Promise((resolve,reject)=>{
+    const sc=document.createElement('script');
+    sc.src='https://www.paypal.com/sdk/js?client-id='+encodeURIComponent(clientId)+'&currency=USD&intent=capture&components=buttons&disable-funding=paylater,venmo';
+    sc.onload=()=>window.paypal?resolve(window.paypal):reject(new Error('PayPal SDK did not load'));
+    sc.onerror=()=>{ hefgePayPalSdkPromise=null; reject(new Error('Could not load PayPal. Check internet.')); };
+    document.head.appendChild(sc);
+  });
+  return hefgePayPalSdkPromise;
+}
+window.hefgeStartPayPal=async function(orderId, containerId, statusId){
+  const box=document.getElementById(containerId), status=document.getElementById(statusId);
+  if(!box) return;
+  if(status) status.textContent='Loading secure PayPal checkout…';
+  box.innerHTML='';
+  try{
+    const cfg=await api('/api/payments/paypal/config');
+    if(!cfg.data.ok || !cfg.data.client_id){ if(status) status.textContent=cfg.data.error||'PayPal not configured yet. Use Paystack for now.'; return; }
+    const paypal=await hefgeLoadPayPalSdk(cfg.data.client_id);
+    if(status) status.textContent='Tap PayPal below. Price is set by HEFGE server in USD.';
+    await paypal.Buttons({
+      style:{layout:'vertical', shape:'rect', label:'paypal'},
+      createOrder: async()=>{
+        if(status) status.textContent='Creating PayPal order…';
+        const r=await api('/api/payments/paypal/create',{method:'POST', body:JSON.stringify({order_id:orderId})});
+        if(!r.data.ok || !r.data.paypal_order_id){ if(status) status.textContent=r.data.error||'PayPal could not create checkout.'; throw new Error(r.data.error||'PayPal create failed'); }
+        if(status) status.textContent='PayPal order ready: $'+r.data.amount+' USD. Approve in PayPal window.';
+        return r.data.paypal_order_id;
+      },
+      onApprove: async(data)=>{
+        if(status) status.textContent='Payment approved. Verifying with PayPal server… Do not close.';
+        const r=await api('/api/payments/paypal/capture',{method:'POST', body:JSON.stringify({order_id:orderId, paypal_order_id:data.orderID})});
+        if(r.data.ok){ if(status) status.textContent='PAYMENT VERIFIED. Opening your settings…'; location.href=r.data.redirect_url||'/account.html?payment=success&provider=paypal&order_id='+encodeURIComponent(orderId); return; }
+        if(status) status.textContent=r.data.error||'PayPal verification failed. If money left your account, open My Account or contact HEFGE with your PayPal receipt.';
+      },
+      onCancel: ()=>{ if(status) status.textContent='PayPal cancelled. Nothing charged. You can try again or use Paystack.'; },
+      onError: (err)=>{ if(status) status.textContent='PayPal error. Nothing unlocked. Try again, or use Paystack if you are in Nigeria.'; }
+    }).render(box);
+  }catch(e){ if(status) status.textContent=(e&&e.message)||'PayPal could not load. Try again or use Paystack.'; }
+};
+window.hefgeShowPaymentChoice=function(order, containerId){
+  const box=document.getElementById(containerId); if(!box || !order) return;
+  const safe=String(order.id).replace(/[^A-Za-z0-9_-]/g,'');
+  const ngn=Math.round((order.price_kobo||0)/100).toLocaleString();
+  const usd=hefgeOrderUsd(order);
+  box.innerHTML=`<div class="panel" style="border-color:#00FF88"><span class="badge green">CHOOSE PAYMENT</span>
+    <h3 style="margin:8px 0 4px">${esc(order.product_name||order.product_name_snapshot||'HEFGE')} — ORDER SAVED</h3>
+    <p class="muted small">Order ${esc(order.id)}. Pick where you are paying from. Settings unlock only after server verification.</p>
+    <div class="grid cols2" style="margin-top:12px">
+      <div class="panel"><span class="badge">NIGERIA</span><h3 style="margin:8px 0 2px">₦${ngn} — PAYSTACK</h3><p class="muted small">Card, bank transfer or USSD.</p><button class="btn full" id="paystackChoice-${safe}" type="button">PAY ₦${ngn} WITH PAYSTACK →</button></div>
+      <div class="panel featured"><span class="badge green">INTERNATIONAL</span><h3 style="margin:8px 0 2px">$${usd} USD — PAYPAL</h3><p class="muted small">PayPal balance or card through PayPal.</p><button class="btn full" id="paypalChoice-${safe}" type="button">PAY $${usd} WITH PAYPAL →</button><div id="paypalButtons-${safe}" style="margin-top:12px"></div></div>
+    </div><p id="payChoiceStatus-${safe}" class="muted small" style="margin-top:10px"></p></div>`;
+  const status=document.getElementById('payChoiceStatus-'+safe);
+  document.getElementById('paystackChoice-'+safe).onclick=()=>hefgeStartPaystack(order.id, status);
+  document.getElementById('paypalChoice-'+safe).onclick=(e)=>{ e.currentTarget.style.display='none'; window.hefgeStartPayPal(order.id, 'paypalButtons-'+safe, 'payChoiceStatus-'+safe); };
+  box.scrollIntoView({behavior:'smooth'});
+};
+async function hefgeCompleteOrder(orderId, btn, productId, priceKobo){
+  const box=document.getElementById('pay-choice-'+orderId);
+  const order={id:orderId, product_id:productId||'prod_pro', product_name:productId==='prod_regenerate'?'REGENERATE':'PRO', price_kobo:priceKobo||(productId==='prod_regenerate'?20000:50000)};
+  if(box){ window.hefgeShowPaymentChoice(order, 'pay-choice-'+orderId); return; }
+  if(btn) btn.textContent='STARTING...';
+  await hefgeStartPaystack(orderId, null);
+  if(btn) btn.textContent='COMPLETE PAYMENT';
+}
 async function hefgeCancelOrder(orderId){ if(!confirm('Cancel this pending order? You can create a new one after.')) return; try{ const {data}=await api('/api/orders/cancel',{method:'POST', body:JSON.stringify({order_id:orderId})}); if(data && data.ok){ location.reload(); return; } alert((data&&data.error)||'Cancel failed'); }catch(e){ alert('Cancel failed'); } }
 function skeleton(n=2){ return Array.from({length:n},()=>`<div class="skeleton-card"><div class="skeleton tall"></div><div class="skeleton"></div></div>`).join(''); }
 async function loadPacks(){
@@ -127,8 +206,8 @@ async function loadPacks(){
   // v17: FREE / PRO ₦500 / REGENERATE ₦200. Prices fixed here + enforced on server.
   const cards=[
     {name:'FREE',badge:'WATCH 1 AD',price:'N0',unit:'/ PROFILE',desc:'Calibrated to your phone. Watch 1 ad (60s) to unlock all 6 numbers.',feats:['General, Red Dot, 2X, 4X, Sniper, Free Look','DPI + fire button guide','Adjust later = 1 ad each'],href:'/customize.html?product=free',cta:'GET FREE',featured:false,foot:'NO PAYMENT'},
-    {name:'PRO',badge:'MOST POPULAR',price:'N500',unit:'/ PROFILE',desc:'Full profile, no ads. If it feels wrong, adjust it 5 times free.',feats:['Everything in Free, fully tuned','DPI + HUD + gyro tuning','5 FREE adjusts, no ads'],href:'/customize.html?product=prod_pro',cta:'CHOOSE PRO',featured:true,foot:'PAYSTACK · VERIFIED UNLOCK'},
-    {name:'REGENERATE',badge:'OLD SETTINGS?',price:'N200',unit:'/ FIX',desc:'Your old sensitivity stopped working? Type it in, pick the problem, we correct it.',feats:['Uses YOUR old numbers','Fixes flying / body / shaking / slow','Saved in My Account'],href:'/regenerate.html',cta:'REGENERATE MINE',featured:false,foot:'PAYSTACK · OR USE PRO ADJUST'}
+    {name:'PRO',badge:'MOST POPULAR',price:'N500 / $2.99',unit:'/ PROFILE',desc:'Full profile, no ads. If it feels wrong, adjust it 5 times free.',feats:['Everything in Free, fully tuned','DPI + HUD + gyro tuning','5 FREE adjusts, no ads'],href:'/customize.html?product=prod_pro',cta:'CHOOSE PRO',featured:true,foot:'₦500 PAYSTACK · $2.99 PAYPAL'},
+    {name:'REGENERATE',badge:'OLD SETTINGS?',price:'N200 / $1.99',unit:'/ FIX',desc:'Your old sensitivity stopped working? Type it in, pick the problem, we correct it.',feats:['Uses YOUR old numbers','Fixes flying / body / shaking / slow','Saved in My Account'],href:'/regenerate.html',cta:'REGENERATE MINE',featured:false,foot:'₦200 PAYSTACK · $1.99 PAYPAL'}
   ];
   el.innerHTML=cards.map(p=>`<div class="panel ${p.featured?'featured':''}"><div style="display:flex;justify-content:space-between;align-items:start;gap:8px"><h3 style="margin:0">${p.name}</h3><span class="badge ${p.featured?'green':''}">${p.badge}</span></div><p class="muted">${p.desc}</p><div class="price">${p.price} <small>${p.unit}</small></div><ul class="features">${p.feats.map(f=>`<li>${f}</li>`).join('')}</ul><a class="btn ${p.featured?'':'btn-outline'} full" href="${p.href}">${p.cta} &rarr;</a><p class="muted small" style="text-align:center">${p.foot}</p></div>`).join('');
 }
@@ -328,7 +407,7 @@ const scanBtn=document.getElementById('scanBtn'); if(scanBtn) scanBtn.onclick=ru
     const el=document.getElementById('prodSummary'); if(!el) return;
     const name=isPro?'PRO':'FREE'; const price=isPro?500:0;
     const desc=isPro?'Full profile + DPI + HUD + gyro tuning + 5 free adjusts. No ads.':'Watch 1 ad (60s) to unlock. Adjust later = 1 ad each.';
-    el.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><span class="badge">SELECTED PACKAGE</span><h3 style="margin:8px 0 4px">${name}</h3><p class="muted" style="margin:0">${desc}</p><p class="muted small" style="margin:6px 0 0">Old sensitivity not working? <a href="/regenerate.html" style="color:var(--cyan)">Regenerate it for N200 &rarr;</a></p></div><div style="text-align:right"><div class="price">N${price.toLocaleString()}</div><p class="muted small" style="margin:0">${isPro?'PAYSTACK · VERIFIED UNLOCK':'WATCH 1 AD'}</p></div></div>`;
+    el.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><span class="badge">SELECTED PACKAGE</span><h3 style="margin:8px 0 4px">${name}</h3><p class="muted" style="margin:0">${desc}</p><p class="muted small" style="margin:6px 0 0">Old sensitivity not working? <a href="/regenerate.html" style="color:var(--cyan)">Regenerate it for N200 &rarr;</a></p></div><div style="text-align:right"><div class="price">N${price.toLocaleString()}</div><p class="muted small" style="margin:0">${isPro?'₦500 PAYSTACK · $2.99 PAYPAL':'WATCH 1 AD'}</p></div></div>`;
   })();
   function collect(){
     const p=selectedPhone;
@@ -379,7 +458,7 @@ const scanBtn=document.getElementById('scanBtn'); if(scanBtn) scanBtn.onclick=ru
     window._hefgeFreeRows = rows;
     const blurred = rows.map(r=>`<div class="free-row" style="display:flex;justify-content:space-between;padding:11px 2px;border-bottom:1px solid var(--line);opacity:.45;filter:blur(5px);user-select:none"><span><b>${r[0]}</b></span><span>...</span></div>`).join('');
     const breakdown = `<div class="panel" style="margin-top:12px;background:#04070F;border-color:#00FF88"><h3 style="margin:0">HOW WE CALCULATED - NO FAKE</h3><p class="muted small">Every number below is from your real scan + your confirm + your drag test. Nothing invented.</p><div style="margin-top:10px;display:grid;gap:6px"><div>• <b>Base Anchor:</b> 182 -10 (HEFGE Anchor v4)</div><div>• <b>Refresh (measured):</b> ${rs.refresh_raw? rs.refresh_raw.join(', ')+' fps - using '+rs.refresh_measured+' Hz (median - we do NOT round 88 to 90)' : 'Not scanned yet'}</div><div>• <b>GPU (WebGL, real):</b> ${gpuClean}</div><div>• <b>RAM bucket (real):</b> ${rs.ram_gb? rs.ram_gb+' GB' : 'Hidden by browser'} • <b>CPU:</b> ${rs.cpu_cores? rs.cpu_cores+' cores' : 'Unknown'}</div><div>• <b>Screen pixels (browser CSS, not inches):</b> ${rs.css_w? rs.css_w+' x '+rs.css_h+' px, DPR '+rs.dpr : 'Not scanned'}</div><div>• <b>Your model (you typed):</b> ${modelVal}</div><div>• <b>Your screen (you confirmed):</b> ${window.hefgeConfirmedScreenLabel||'Normal (~6.6")'} - estimated ${window.hefgeConfirmedScreen||6.6} inch from your pick, not measured by browser</div><div>• <b>Your drag test:</b> ${dt? 'Avg '+dt.avgTime+'ms, Speed '+dt.avgSpeed+' px/s, Control '+dt.control : 'Skipped - used Balanced (500ms default)'}</div><div>• <b>Grip:</b> ${document.getElementById('grip')?.value||'claw4'} • <b>Style:</b> ${document.getElementById('style')?.value||'balanced'}</div></div>${(freeR.explanations&&freeR.explanations.length)? `<div style="margin-top:12px"><b>ENGINE SAID:</b><ul style="margin:6px 0 0;padding-left:18px" class="muted small">${freeR.explanations.map(e=>`<li>${e}</li>`).join('')}</ul></div>` : ''}<p class="muted small" style="margin-top:10px">If any input above is wrong, fix it and tap GENERATE again - numbers will change because they come from inputs, not a fixed fake table.</p></div>`;
-    return `<div class="panel" style="border-color:#00C2FF"><div><span class="badge">FREE - WATCH 1 AD (60s) TO UNLOCK</span><h3 style="margin:8px 0 2px">FREE - Watch 1 Ad (60s)</h3><p class="muted small" style="margin:0">All 6 numbers are blurred. Watch 1 AdSense ad for 60 seconds to unlock all 6 + Download. No teaser numbers. No leak.</p></div><div id="freeRows" style="margin-top:12px;display:grid;gap:0">${blurred}</div><div id="freeAdBox" style="margin-top:14px;border:1px dashed #334155;padding:12px;text-align:center;background:#04070F"><p class="muted small" style="margin:0">AD PLACEHOLDER - Real AdSense ad shows here after you paste Publisher ID.</p><p id="freeAdTimer" class="muted small" style="margin:8px 0 0">Tap Watch Ad to start 60s.</p></div><button class="btn full" id="freeWatchBtn" style="margin-top:12px" onclick="window.hefgeWatchAdForFree()">WATCH 1 AD (60s) TO UNLOCK FREE SETTINGS</button><button class="btn btn-outline" id="dlFreeBtn" style="display:none;margin-top:10px">DOWNLOAD FREE SETTINGS (.txt)</button><p class="muted small" style="margin-top:8px">After ad + 60s timer, all 6 Free numbers unblur + Download appears. Each Adjust after that needs 1 more ad (60s).</p></div><div class="panel" style="margin-top:12px"><div><span class="badge">PRO - N500 - LOCKED</span><h3 style="margin:8px 0 2px">PRO - N500</h3><p class="muted small" style="margin:0">Full settings after payment + 5 free adjusts, no ads.</p></div><div style="margin-top:12px;display:grid;gap:0;opacity:.45;filter:blur(3px);user-select:none">${rows.map(r=>`<div style="display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span>...</span></div>`).join('')}</div><button class="btn full" style="margin-top:12px" onclick="window.hefgeUnlock('prod_pro')">PAY - PRO N500</button><a class="btn btn-outline full" style="margin-top:10px" href="/regenerate.html">OLD SENSITIVITY NOT WORKING? REGENERATE - N200</a></div><p class="muted small" style="margin-top:10px">Pay once. Full settings in My Account after payment. If it feels wrong, use <a href="/adjust.html" style="color:var(--cyan)">Adjust Tool</a></p>` + breakdown;
+    return `<div class="panel" style="border-color:#00C2FF"><div><span class="badge">FREE - WATCH 1 AD (60s) TO UNLOCK</span><h3 style="margin:8px 0 2px">FREE - Watch 1 Ad (60s)</h3><p class="muted small" style="margin:0">All 6 numbers are blurred. Watch 1 AdSense ad for 60 seconds to unlock all 6 + Download. No teaser numbers. No leak.</p></div><div id="freeRows" style="margin-top:12px;display:grid;gap:0">${blurred}</div><div id="freeAdBox" style="margin-top:14px;border:1px dashed #334155;padding:12px;text-align:center;background:#04070F"><p class="muted small" style="margin:0">AD PLACEHOLDER - Real AdSense ad shows here after you paste Publisher ID.</p><p id="freeAdTimer" class="muted small" style="margin:8px 0 0">Tap Watch Ad to start 60s.</p></div><button class="btn full" id="freeWatchBtn" style="margin-top:12px" onclick="window.hefgeWatchAdForFree()">WATCH 1 AD (60s) TO UNLOCK FREE SETTINGS</button><button class="btn btn-outline" id="dlFreeBtn" style="display:none;margin-top:10px">DOWNLOAD FREE SETTINGS (.txt)</button><p class="muted small" style="margin-top:8px">After ad + 60s timer, all 6 Free numbers unblur + Download appears. Each Adjust after that needs 1 more ad (60s).</p></div><div class="panel" style="margin-top:12px"><div><span class="badge">PRO - ₦500 / $2.99 - LOCKED</span><h3 style="margin:8px 0 2px">PRO - ₦500 / $2.99</h3><p class="muted small" style="margin:0">Full settings after payment + 5 free adjusts, no ads.</p></div><div style="margin-top:12px;display:grid;gap:0;opacity:.45;filter:blur(3px);user-select:none">${rows.map(r=>`<div style="display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span>...</span></div>`).join('')}</div><button class="btn full" style="margin-top:12px" onclick="window.hefgeUnlock('prod_pro')">PAY PRO - ₦500 / $2.99</button><a class="btn btn-outline full" style="margin-top:10px" href="/regenerate.html">OLD SENSITIVITY NOT WORKING? REGENERATE - ₦200 / $1.99</a></div><p class="muted small" style="margin-top:10px">Pay once. Full settings in My Account after payment. If it feels wrong, use <a href="/adjust.html" style="color:var(--cyan)">Adjust Tool</a></p>` + breakdown;
   }
   window.hefgeWatchAdForFree = function(){
     try{(window.adsbygoogle=window.adsbygoogle||[]).push({});}catch(e){}
@@ -429,7 +508,7 @@ window.hefgeDownload = function(settings, tierLabel){
       return;
     }
     const box=document.getElementById('checkoutBox');
-    if(box) box.innerHTML='<div class="panel"><b>OPENING PAYSTACK…</b><p class="muted small">Creating your order, then redirecting to secure Paystack checkout. Do not close this page.</p></div>';
+    if(box) box.innerHTML='<div class="panel"><b>CREATING YOUR ORDER…</b><p class="muted small">Then choose Paystack for Nigeria or PayPal for international. Do not close this page.</p></div>';
     document.getElementById('checkoutBox')?.scrollIntoView({behavior:'smooth'});
     const o=await api('/api/orders',{method:'POST', body:JSON.stringify({product_id:productId, device_input:collect()})});
     if(!o.data.ok){
@@ -437,16 +516,7 @@ window.hefgeDownload = function(settings, tierLabel){
       if(box) box.innerHTML='<div class="panel"><b>COULD NOT START PAYMENT</b><p class="muted">'+esc(o.data.error||'Order failed')+'</p></div>';
       return;
     }
-    const order=o.data.order;
-    const p=await api('/api/payments/initiate',{method:'POST', body:JSON.stringify({order_id:order.id})});
-    if(p.data.ok && p.data.checkout_url){ location.href=p.data.checkout_url; return; }
-    // Fallback: show one PAY button if Paystack did not return a link
-    if(box) box.innerHTML=`<div class="panel"><b>ORDER ${esc(order.id)} — ₦${Math.round((order.price_kobo||0)/100).toLocaleString()}</b><p class="muted small">Order saved. Tap to open Paystack.</p><button class="btn full" id="payBtn2">PAY WITH PAYSTACK →</button></div>`;
-    document.getElementById('payBtn2').onclick=async()=>{
-      const p2=await api('/api/payments/initiate',{method:'POST', body:JSON.stringify({order_id:order.id})});
-      if(p2.data.ok && p2.data.checkout_url) location.href=p2.data.checkout_url;
-      else if(box) box.innerHTML='<div class="panel"><b>Paystack not connected yet.</b><p class="muted small">'+esc(p2.data.error||'Check Paystack secrets in Cloudflare, then try again.')+'</p></div>';
-    };
+    window.hefgeShowPaymentChoice(o.data.order, 'checkoutBox');
   };
   const buy=document.getElementById('buyBtn'); if(buy) buy.onclick=()=>{ window.hefgeUnlock(pid); };
   async function checkout(productId){
@@ -460,13 +530,7 @@ window.hefgeDownload = function(settings, tierLabel){
       }
       if(box) box.innerHTML='<div class="panel"><b>PAYMENT FAILED TO START</b><p class="muted">'+esc(msg)+'</p></div>'; return;
     }
-    const order=o.data.order; const showPrice=Math.round((order.price_kobo||50000)/100);
-    document.getElementById('checkoutBox').innerHTML=`<div class="panel"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><span class="badge">STEP 2 &middot; PAYMENT</span><h3 style="margin:8px 0 4px">REVIEW YOUR ORDER</h3><p>${esc(order.product_name)} &mdash; <b>N${showPrice.toLocaleString()}</b></p><p class="muted small">Order ${esc(order.id)} &middot; Status ${esc(order.status)}</p></div><div style="text-align:right"><div class="price">N${showPrice.toLocaleString()}</div></div></div><button class="btn full" id="payBtn" style="margin-top:14px">PAY WITH PAYSTACK &rarr;</button><p id="payMsg" class="muted small" style="text-align:center;margin-top:8px">SECURE CHECKOUT ON PAYSTACK &middot; CARD, BANK, USSD OR TRANSFER</p></div>`;
-    document.getElementById('payBtn').onclick=async()=>{
-      const p=await api('/api/payments/initiate',{method:'POST', body:JSON.stringify({order_id:order.id})});
-      document.getElementById('payMsg').textContent = p.data.error ? 'Paystack not yet connected: '+p.data.error+' — Order saved as pending, nothing charged.' : 'Redirecting to Paystack...';
-      if(p.data.ok && p.data.checkout_url) location.href=p.data.checkout_url;
-    };
+    window.hefgeShowPaymentChoice(o.data.order, 'checkoutBox');
   }
 }
 function initLogin(){
@@ -515,7 +579,7 @@ function initAccount(){
   const params=new URLSearchParams(location.search); const payStatus=params.get('payment'); const payRef=params.get('reference')||'';
   wrap.innerHTML=`${payStatus==='success'?`<div class="notice success"><b>PAYMENT SUCCESSFUL.</b> Your settings are below. ${payRef?'Ref: '+esc(payRef):''}</div>`:payStatus==='failed'?`<div class="notice">Payment did not complete. Order still pending. Try again from Customize.</div>`:''}
   <section style="padding:10px 0"><div class="kicker">My Account</div><h1 style="font-size:32px">MY ACCOUNT</h1><p class="muted">Signed in as <b>${esc(localStorage.getItem('hefge_email')||'')}</b></p></section>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-outline small" id="signoutBtn">SIGN OUT</button><a class="btn small" href="/regenerate.html">REGENERATE OLD - N200</a><a class="btn btn-outline small" href="/adjust.html">ADJUST TOOL</a></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-outline small" id="signoutBtn">SIGN OUT</button><a class="btn small" href="/regenerate.html">REGENERATE OLD - ₦200 / $1.99</a><a class="btn btn-outline small" href="/adjust.html">ADJUST TOOL</a></div>
   <div class="stat-row" style="margin-top:14px"><div class="stat"><label>ORDERS</label><b id="statOrders">&mdash;</b></div><div class="stat"><label>PAID RESULTS</label><b id="statResults">&mdash;</b></div><div class="stat"><label>ACCOUNT</label><b style="font-size:16px">ACTIVE</b></div></div>
   <section class="section"><h2>Orders</h2><div id="orders">${skeleton(2)}</div></section>
   <section class="section"><h2>My Results</h2><div id="results">${skeleton(2)}</div></section>`;
@@ -523,7 +587,7 @@ function initAccount(){
   api('/api/me/orders').then(({status,data})=>{
     if(status===401){ document.getElementById('orders').innerHTML=`<div class="panel"><b>SERVER REJECTED TOKEN (401)</b><p class="muted">Login saved, but server says token is invalid. This is a JWT_SECRET mismatch on the Worker, not D1. Sign out and sign in again on this page. If it still says 401, check Cloudflare Secrets: JWT_SECRET must exist and not have been changed after login.</p><button class="btn" onclick="localStorage.removeItem('hefge_token');location.href='/login.html'">SIGN IN AGAIN</button></div>`; return; }
     const orders=data.orders||[]; const so=document.getElementById('statOrders'); if(so) so.textContent=orders.length;
-    document.getElementById('orders').innerHTML=orders.map(o=>{ const isPending=o.status==='pending'; const isPaid=o.status==='paid'; return `<div class="order-row" style="cursor:pointer"><div><b>${esc(o.product_name_snapshot)}</b><p class="muted small">${esc(o.created_at)} &middot; Ref ${esc(o.paystack_reference||'-')} &middot; ${esc(o.id)}</p>${isPending?`<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn small" onclick="event.stopPropagation();hefgeCompleteOrder('${esc(o.id)}',this)">COMPLETE PAYMENT &rarr;</button><button class="btn small btn-outline" onclick="event.stopPropagation();hefgeCancelOrder('${esc(o.id)}')">CANCEL</button></div><p class="muted small">Tap Complete to pay, or Cancel to remove this pending order.</p>`:isPaid?`<div style=\"margin-top:10px;display:flex;gap:8px;flex-wrap:wrap\"><button class=\"btn small\" onclick=\"event.stopPropagation();hefgeViewResult('${esc(o.id)}',this)\">VIEW MY SENSITIVITY &rarr;</button></div><div id=\"result-${esc(o.id)}\" style=\"margin-top:10px\"></div><p class=\"muted small\" style=\"margin-top:8px\">Tap View to open your paid settings. They also appear in My Results below.</p>`:`<p class="muted small" style="margin-top:8px">Cancelled</p>`}</div><div style="text-align:right"><div style="font-weight:800">N${(o.price_kobo/100).toLocaleString()}</div><span class="status ${isPaid?'paid':isPending?'pending':'failed'}">${esc(o.status)}</span></div></div>`; }).join('')||'<div class="empty"><h3>No orders yet</h3><p class="muted">Start with a package.</p><a class="btn" href="/customize.html">START &rarr;</a></div>';
+    document.getElementById('orders').innerHTML=orders.map(o=>{ const isPending=o.status==='pending'; const isPaid=o.status==='paid'; return `<div class="order-row" style="cursor:pointer"><div><b>${esc(o.product_name_snapshot)}</b><p class="muted small">${esc(o.created_at)} &middot; ${o.payment_provider==='paypal'?'PayPal '+esc(o.paypal_order_id||'-'):'Ref '+esc(o.paystack_reference||'-')} &middot; ${esc(o.id)}</p>${isPending?`<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn small" onclick="event.stopPropagation();hefgeCompleteOrder('${esc(o.id)}',this,'${esc(o.product_id||'prod_pro')}',${Number(o.price_kobo||50000)})">COMPLETE PAYMENT &rarr;</button><button class="btn small btn-outline" onclick="event.stopPropagation();hefgeCancelOrder('${esc(o.id)}')">CANCEL</button></div><p class="muted small">Tap Complete, then choose Paystack Nigeria or PayPal International. Or Cancel to remove this pending order.</p><div id="pay-choice-${esc(o.id)}" style="margin-top:10px"></div>`:isPaid?`<div style=\"margin-top:10px;display:flex;gap:8px;flex-wrap:wrap\"><button class=\"btn small\" onclick=\"event.stopPropagation();hefgeViewResult('${esc(o.id)}',this)\">VIEW MY SENSITIVITY &rarr;</button></div><div id=\"result-${esc(o.id)}\" style=\"margin-top:10px\"></div><p class=\"muted small\" style=\"margin-top:8px\">Tap View to open your paid settings. They also appear in My Results below.</p>`:`<p class="muted small" style="margin-top:8px">Cancelled</p>`}</div><div style="text-align:right"><div style="font-weight:800">${o.payment_provider==='paypal'&&o.payment_amount_cents?'$'+(o.payment_amount_cents/100).toFixed(2):'N'+(o.price_kobo/100).toLocaleString()}</div><span class="status ${isPaid?'paid':isPending?'pending':'failed'}">${esc(o.status)}</span></div></div>`; }).join('')||'<div class="empty"><h3>No orders yet</h3><p class="muted">Start with a package.</p><a class="btn" href="/customize.html">START &rarr;</a></div>';
   });
   api('/api/me/results').then(({data})=>{
     const results=data.results||[]; const sr=document.getElementById('statResults'); if(sr) sr.textContent=results.length;
@@ -540,7 +604,7 @@ function initAdmin(){
   }
   wrap.innerHTML=`<section style="padding:10px 0"><div class="kicker">Admin // Owner Only</div><h1 style="font-size:32px">ADMIN DASHBOARD</h1></section><button class="btn btn-outline small" id="asignout">SIGN OUT</button><div id="ov" style="margin-top:16px">${skeleton(3)}</div><section class="section"><h2>Users // Last Seen</h2><div id="au">${skeleton(2)}</div></section><section class="section"><h2>Recent Orders</h2><div id="ao">${skeleton(2)}</div></section>`;
   document.getElementById('asignout').onclick=()=>{ localStorage.removeItem('hefge_admin_token'); location.reload(); };
-  apiAdmin('/api/admin/overview').then(({data})=>{ if(!data.ok){ document.getElementById('ov').textContent=data.error; return; } const o=data.overview; document.getElementById('ov').innerHTML=`<div class="stat-row"><div class="stat"><label>TOTAL REVENUE</label><b>N${(o.total_revenue_kobo/100).toLocaleString()}</b></div><div class="stat"><label>TODAY</label><b>N${(o.today_revenue_kobo/100).toLocaleString()}</b></div><div class="stat"><label>CUSTOMERS</label><b>${o.total_customers}</b></div></div>`; document.getElementById('au').innerHTML=(o.users||[]).map(u=>`<div class="order-row"><div><b>${esc(u.email)}</b><p class="muted small">${esc(u.display_name||'')} · Joined ${esc((u.created_at||'').slice(0,10))} · Last seen <b style="color:#fff">${esc(u.last_seen_at?u.last_seen_at.replace('T',' ').slice(0,16):'not yet')}</b></p></div><div style="text-align:right"><div style="font-weight:800">${u.paid_count||0} paid / ${u.orders_count||0} orders</div><p class="muted small">Last order ${esc((u.last_order_at||'-').slice(0,10))}</p></div></div>`).join('')||'<div class="empty"><p class="muted">No users yet.</p></div>'; document.getElementById('ao').innerHTML=(o.recent_orders||[]).map(x=>`<div class="order-row"><div><b>${esc(x.product_name_snapshot)}</b><p class="muted small">${esc(x.customer_email)}</p></div><div style="text-align:right"><div style="font-weight:800">N${(x.price_kobo/100).toLocaleString()}</div><span class="status ${x.status==='paid'?'paid':x.status==='pending'?'pending':'failed'}">${esc(x.status)}</span></div></div>`).join('')||'<div class="empty"><p class="muted">No orders yet.</p></div>'; });
+  apiAdmin('/api/admin/overview').then(({data})=>{ if(!data.ok){ document.getElementById('ov').textContent=data.error; return; } const o=data.overview; document.getElementById('ov').innerHTML=`<div class="stat-row"><div class="stat"><label>TOTAL REVENUE</label><b>N${(o.total_revenue_kobo/100).toLocaleString()}</b></div><div class="stat"><label>TODAY</label><b>N${(o.today_revenue_kobo/100).toLocaleString()}</b></div><div class="stat"><label>PAYPAL REVENUE</label><b>$${((o.paypal_revenue_cents||0)/100).toFixed(2)}</b></div><div class="stat"><label>CUSTOMERS</label><b>${o.total_customers}</b></div></div>`; document.getElementById('au').innerHTML=(o.users||[]).map(u=>`<div class="order-row"><div><b>${esc(u.email)}</b><p class="muted small">${esc(u.display_name||'')} · Joined ${esc((u.created_at||'').slice(0,10))} · Last seen <b style="color:#fff">${esc(u.last_seen_at?u.last_seen_at.replace('T',' ').slice(0,16):'not yet')}</b></p></div><div style="text-align:right"><div style="font-weight:800">${u.paid_count||0} paid / ${u.orders_count||0} orders</div><p class="muted small">Last order ${esc((u.last_order_at||'-').slice(0,10))}</p></div></div>`).join('')||'<div class="empty"><p class="muted">No users yet.</p></div>'; document.getElementById('ao').innerHTML=(o.recent_orders||[]).map(x=>`<div class="order-row"><div><b>${esc(x.product_name_snapshot)}</b><p class="muted small">${esc(x.customer_email)}</p></div><div style="text-align:right"><div style="font-weight:800">${x.payment_provider==='paypal'&&x.payment_amount_cents?'$'+(x.payment_amount_cents/100).toFixed(2):'N'+(x.price_kobo/100).toLocaleString()}</div><span class="status ${x.status==='paid'?'paid':x.status==='pending'?'pending':'failed'}">${esc(x.status)}</span></div></div>`).join('')||'<div class="empty"><p class="muted">No orders yet.</p></div>'; });
 }
 function boot(){
   updateAuthBtn();
