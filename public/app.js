@@ -256,7 +256,7 @@ function esc(s){return String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&l
 async function api(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=getToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON - API not reachable'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error - could not reach HEFGE server. Check internet.'}}; } }
 async function apiAdmin(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=adminToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error'}}; } }
 
-// ===== v30 GOOGLE CONSOLE FIX (PayPal Buttons: yellow PayPal + black Debit or Credit Card): Paystack Nigeria / PayPal International =====
+// ===== v31 ADSENSE APPROVAL FIX (PayPal Buttons: yellow PayPal + black Debit or Credit Card): Paystack Nigeria / PayPal International =====
 const HEFGE_PAYPAL_PRICES={prod_pro:'2.99', prod_regenerate:'1.99'};
 function hefgeOrderUsd(order){ return (order && (order.price_usd || HEFGE_PAYPAL_PRICES[order.product_id])) || ''; }
 async function hefgeStartPaystack(orderId, statusEl){
@@ -460,7 +460,7 @@ async function loadPacks(){
   const el=document.getElementById('packs'); if(!el) return;
   // v17: FREE / PRO ₦500 / REGENERATE ₦200. Prices fixed here + enforced on server.
   const cards=[
-    {name:'FREE',badge:'WATCH 1 AD',price:'N0',unit:'/ PROFILE',desc:'Calibrated to your phone. Watch 1 ad (60s) to unlock all 6 numbers.',feats:['General, Red Dot, 2X, 4X, Sniper, Free Look','DPI + fire button guide','Adjust later = 1 ad each'],href:'/customize.html?product=free',cta:'GET FREE',featured:false,foot:'NO PAYMENT'},
+    {name:'FREE',badge:'FREE INSTANT',price:'N0',unit:'/ PROFILE',desc:'Calibrated to your phone. Free instant unlock all 6 numbers.',feats:['General, Red Dot, 2X, 4X, Sniper, Free Look','DPI + fire button guide','Adjust later is free'],href:'/customize.html?product=free',cta:'GET FREE',featured:false,foot:'NO PAYMENT'},
     {name:'PRO',badge:'MOST POPULAR',price:'N500 / $2.99',unit:'/ PROFILE',desc:'Full profile, no ads. If it feels wrong, adjust it 5 times free.',feats:['Everything in Free, fully tuned','DPI + HUD + gyro tuning','5 FREE adjusts, no ads'],href:'/customize.html?product=prod_pro',cta:'CHOOSE PRO',featured:true,foot:'₦500 PAYSTACK · $2.99 PAYPAL'},
     {name:'REGENERATE',badge:'OLD SETTINGS?',price:'N200 / $1.99',unit:'/ FIX',desc:'Your old sensitivity stopped working? Type it in, pick the problem, we correct it.',feats:['Uses YOUR old numbers','Fixes flying / body / shaking / slow','Saved in My Account'],href:'/regenerate.html',cta:'REGENERATE MINE',featured:false,foot:'₦200 PAYSTACK · $1.99 PAYPAL'}
   ];
@@ -661,8 +661,8 @@ const scanBtn=document.getElementById('scanBtn'); if(scanBtn) scanBtn.onclick=ru
   (function(){
     const el=document.getElementById('prodSummary'); if(!el) return;
     const name=isPro?'PRO':'FREE'; const price=isPro?500:0;
-    const desc=isPro?'Full profile + DPI + HUD + gyro tuning + 5 free adjusts. No ads.':'Watch 1 ad (60s) to unlock. Adjust later = 1 ad each.';
-    el.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><span class="badge">SELECTED PACKAGE</span><h3 style="margin:8px 0 4px">${name}</h3><p class="muted" style="margin:0">${desc}</p><p class="muted small" style="margin:6px 0 0">Old sensitivity not working? <a href="/regenerate.html" style="color:var(--cyan)">Regenerate it for N200 &rarr;</a></p></div><div style="text-align:right"><div class="price">N${price.toLocaleString()}</div><p class="muted small" style="margin:0">${isPro?'₦500 PAYSTACK · $2.99 PAYPAL':'WATCH 1 AD'}</p></div></div>`;
+    const desc=isPro?'Full profile + DPI + HUD + gyro tuning + 5 free adjusts. No ads.':'Free instant unlock. Adjust later is free.';
+    el.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><span class="badge">SELECTED PACKAGE</span><h3 style="margin:8px 0 4px">${name}</h3><p class="muted" style="margin:0">${desc}</p><p class="muted small" style="margin:6px 0 0">Old sensitivity not working? <a href="/regenerate.html" style="color:var(--cyan)">Regenerate it for N200 &rarr;</a></p></div><div style="text-align:right"><div class="price">N${price.toLocaleString()}</div><p class="muted small" style="margin:0">${isPro?'₦500 PAYSTACK · $2.99 PAYPAL':'FREE INSTANT'}</p></div></div>`;
   })();
   function collect(){
     const p=selectedPhone;
@@ -713,30 +713,19 @@ const scanBtn=document.getElementById('scanBtn'); if(scanBtn) scanBtn.onclick=ru
     window._hefgeFreeRows = rows;
     const blurred = rows.map(r=>`<div class="free-row" style="display:flex;justify-content:space-between;padding:11px 2px;border-bottom:1px solid var(--line);opacity:.45;filter:blur(5px);user-select:none"><span><b>${r[0]}</b></span><span>...</span></div>`).join('');
     const breakdown = `<div class="panel" style="margin-top:12px;background:#04070F;border-color:#00FF88"><h3 style="margin:0">HOW WE CALCULATED - NO FAKE</h3><p class="muted small">Every number below is from your real scan + your confirm + your drag test. Nothing invented.</p><div style="margin-top:10px;display:grid;gap:6px"><div>• <b>Base Anchor:</b> 182 -10 (HEFGE Anchor v4)</div><div>• <b>Refresh (measured):</b> ${rs.refresh_raw? rs.refresh_raw.join(', ')+' fps - using '+rs.refresh_measured+' Hz (median - we do NOT round 88 to 90)' : 'Not scanned yet'}</div><div>• <b>GPU (WebGL, real):</b> ${gpuClean}</div><div>• <b>RAM bucket (real):</b> ${rs.ram_gb? rs.ram_gb+' GB' : 'Hidden by browser'} • <b>CPU:</b> ${rs.cpu_cores? rs.cpu_cores+' cores' : 'Unknown'}</div><div>• <b>Screen pixels (browser CSS, not inches):</b> ${rs.css_w? rs.css_w+' x '+rs.css_h+' px, DPR '+rs.dpr : 'Not scanned'}</div><div>• <b>Your model (you typed):</b> ${modelVal}</div><div>• <b>Your screen (you confirmed):</b> ${window.hefgeConfirmedScreenLabel||'Normal (~6.6")'} - estimated ${window.hefgeConfirmedScreen||6.6} inch from your pick, not measured by browser</div><div>• <b>Your drag test:</b> ${dt? 'Avg '+dt.avgTime+'ms, Speed '+dt.avgSpeed+' px/s, Control '+dt.control : 'Skipped - used Balanced (500ms default)'}</div><div>• <b>Grip:</b> ${document.getElementById('grip')?.value||'claw4'} • <b>Style:</b> ${document.getElementById('style')?.value||'balanced'}</div></div>${(freeR.explanations&&freeR.explanations.length)? `<div style="margin-top:12px"><b>ENGINE SAID:</b><ul style="margin:6px 0 0;padding-left:18px" class="muted small">${freeR.explanations.map(e=>`<li>${e}</li>`).join('')}</ul></div>` : ''}<p class="muted small" style="margin-top:10px">If any input above is wrong, fix it and tap GENERATE again - numbers will change because they come from inputs, not a fixed fake table.</p></div>`;
-    return `<div class="panel" style="border-color:#00C2FF"><div><span class="badge">FREE - WATCH 1 AD (60s) TO UNLOCK</span><h3 style="margin:8px 0 2px">FREE - Watch 1 Ad (60s)</h3><p class="muted small" style="margin:0">All 6 numbers are blurred. Watch 1 AdSense ad for 60 seconds to unlock all 6 + Download. No teaser numbers. No leak.</p></div><div id="freeRows" style="margin-top:12px;display:grid;gap:0">${blurred}</div><div id="freeAdBox" style="margin-top:14px;border:1px dashed #334155;padding:12px;text-align:center;background:#04070F"><p class="muted small" style="margin:0">AD PLACEHOLDER - Real AdSense ad shows here after you paste Publisher ID.</p><p id="freeAdTimer" class="muted small" style="margin:8px 0 0">Tap Watch Ad to start 60s.</p></div><button class="btn full" id="freeWatchBtn" style="margin-top:12px" onclick="window.hefgeWatchAdForFree()">WATCH 1 AD (60s) TO UNLOCK FREE SETTINGS</button><button class="btn btn-outline" id="dlFreeBtn" style="display:none;margin-top:10px">DOWNLOAD FREE SETTINGS (.txt)</button><p class="muted small" style="margin-top:8px">After ad + 60s timer, all 6 Free numbers unblur + Download appears. Each Adjust after that needs 1 more ad (60s).</p></div><div class="panel" style="margin-top:12px"><div><span class="badge">PRO - ₦500 / $2.99 - LOCKED</span><h3 style="margin:8px 0 2px">PRO - ₦500 / $2.99</h3><p class="muted small" style="margin:0">Full settings after payment + 5 free adjusts, no ads.</p></div><div style="margin-top:12px;display:grid;gap:0;opacity:.45;filter:blur(3px);user-select:none">${rows.map(r=>`<div style="display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span>...</span></div>`).join('')}</div><button class="btn full" style="margin-top:12px" onclick="window.hefgeUnlock('prod_pro')">PAY PRO - ₦500 / $2.99</button><a class="btn btn-outline full" style="margin-top:10px" href="/regenerate.html">OLD SENSITIVITY NOT WORKING? REGENERATE - ₦200 / $1.99</a></div><p class="muted small" style="margin-top:10px">Pay once. Full settings in My Account after payment. If it feels wrong, use <a href="/adjust.html" style="color:var(--cyan)">Adjust Tool</a></p>` + breakdown;
+    return `<div class="panel" style="border-color:#00C2FF"><div><span class="badge">FREE - CONFIRM FREE UNLOCK</span><h3 style="margin:8px 0 2px">FREE (60s)</h3><p class="muted small" style="margin:0">All 6 numbers are blurred until you tap unlock. Free profile, no payment and no fake timer.</p></div><div id="freeRows" style="margin-top:12px;display:grid;gap:0">${blurred}</div><div id="freeAdBox" style="margin-top:14px;border:1px dashed #334155;padding:12px;text-align:center;background:#04070F"><p class="muted small" style="margin:0">Free profile. Ads may appear on public pages after AdSense approval.</p><p id="freeAdTimer" class="muted small" style="margin:8px 0 0">Tap unlock to show your free settings.</p></div><button class="btn full" id="freeWatchBtn" style="margin-top:12px" onclick="window.hefgeWatchAdForFree()">UNLOCK FREE SETTINGS</button><button class="btn btn-outline" id="dlFreeBtn" style="display:none;margin-top:10px">DOWNLOAD FREE SETTINGS (.txt)</button><p class="muted small" style="margin-top:8px">Tap unlock and all 6 Free numbers unblur + Download appears.</p></div><div class="panel" style="margin-top:12px"><div><span class="badge">PRO - ₦500 / $2.99 - LOCKED</span><h3 style="margin:8px 0 2px">PRO - ₦500 / $2.99</h3><p class="muted small" style="margin:0">Full settings after payment + 5 free adjusts, no ads.</p></div><div style="margin-top:12px;display:grid;gap:0;opacity:.45;filter:blur(3px);user-select:none">${rows.map(r=>`<div style="display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span>...</span></div>`).join('')}</div><button class="btn full" style="margin-top:12px" onclick="window.hefgeUnlock('prod_pro')">PAY PRO - ₦500 / $2.99</button><a class="btn btn-outline full" style="margin-top:10px" href="/regenerate.html">OLD SENSITIVITY NOT WORKING? REGENERATE - ₦200 / $1.99</a></div><p class="muted small" style="margin-top:10px">Pay once. Full settings in My Account after payment. If it feels wrong, use <a href="/adjust.html" style="color:var(--cyan)">Adjust Tool</a></p>` + breakdown;
   }
   window.hefgeWatchAdForFree = function(){
-    try{(window.adsbygoogle=window.adsbygoogle||[]).push({});}catch(e){}
     const btn=document.getElementById('freeWatchBtn'); const timer=document.getElementById('freeAdTimer');
-    if(btn) btn.disabled=true;
-    let s=60;
-    if(timer) timer.textContent='Ad playing... '+s+'s left. Do not close.';
-    if(window._hefgeFreeTimer) clearInterval(window._hefgeFreeTimer);
-    window._hefgeFreeTimer=setInterval(()=>{
-      s--;
-      if(timer) timer.textContent='Ad playing... '+s+'s left. Do not close.';
-      if(s<=0){
-        clearInterval(window._hefgeFreeTimer);
-        const rows=window._hefgeFreeRows||[];
-        const box=document.getElementById('freeRows');
-        if(box) box.innerHTML=rows.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:11px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span style="font-size:20px;font-weight:900">${r[1]}</span></div>`).join('');
-        if(timer) timer.textContent='Unlocked - all 6 numbers shown.';
-        if(btn) btn.textContent='UNLOCKED - FREE SETTINGS SHOWN';
-        const dl=document.getElementById('dlFreeBtn'); if(dl) dl.style.display='block';
-        window._hefgeFreeUnlocked=true;
-      }
-    },1000);
+    const rows=window._hefgeFreeRows||[];
+    const box=document.getElementById('freeRows');
+    if(box) box.innerHTML=rows.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:11px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span style="font-size:20px;font-weight:900">${r[1]}</span></div>`).join('');
+    if(timer) timer.textContent='Unlocked - all 6 numbers shown.';
+    if(btn){ btn.disabled=true; btn.textContent='UNLOCKED - FREE SETTINGS SHOWN'; }
+    const dl=document.getElementById('dlFreeBtn'); if(dl) dl.style.display='block';
+    window._hefgeFreeUnlocked=true;
   };
+
 
 window.hefgeDownload = function(settings, tierLabel){
     const c=collect();
