@@ -256,9 +256,9 @@ function esc(s){return String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&l
 async function api(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=getToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON - API not reachable'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error - could not reach HEFGE server. Check internet.'}}; } }
 async function apiAdmin(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=adminToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error'}}; } }
 
-// ===== v32 ADMIN USER PROFILES + PASSWORD RESET (PayPal Buttons: yellow PayPal + black Debit or Credit Card): Paystack Nigeria / PayPal International =====
-const HEFGE_PAYPAL_PRICES={prod_pro:'2.99', prod_regenerate:'1.99'};
-function hefgeOrderUsd(order){ return (order && (order.price_usd || HEFGE_PAYPAL_PRICES[order.product_id])) || ''; }
+// ===== v34 PAID HUD PER FINGER (PayPal Buttons: yellow PayPal + black Debit or Credit Card): Paystack Nigeria / PayPal International =====
+const HEFGE_PAYPAL_PRICES={prod_pro:'1.00', prod_regenerate:'0.59', prod_hud_2:'1.00', prod_hud_3:'1.00', prod_hud_4:'1.00'};
+function hefgeOrderUsd(order){ return (order && (HEFGE_PAYPAL_PRICES[order.product_id] || order.price_usd)) || ''; }
 async function hefgeStartPaystack(orderId, statusEl){
   if(statusEl) statusEl.textContent='Opening secure Paystack checkout…';
   try{
@@ -375,7 +375,7 @@ window.hefgeRenderPayPalButtons=async function(orderId, containerId, statusId, o
         if(status) status.textContent='Payment approved. Verifying with PayPal server\u2026 Do not close.';
         const r=await api('/api/payments/paypal/capture',{method:'POST', body:JSON.stringify({order_id:lastOrderId||orderId, paypal_order_id:data.orderID})});
         if(r.data && r.data.ok){
-          if(status) status.textContent='PAYMENT VERIFIED. Opening your settings\u2026';
+          if(status) status.textContent='PAYMENT VERIFIED. Opening your purchase\u2026';
           location.href=r.data.redirect_url||'/account.html?payment=success&provider=paypal&order_id='+encodeURIComponent(lastOrderId||orderId);
           return;
         }
@@ -423,7 +423,7 @@ async function hefgeHandlePayPalReturn(){
   hefgePayPalBanner('PayPal approved. Verifying payment with PayPal server\u2026 Do not close.');
   const r=await api('/api/payments/paypal/capture',{method:'POST', body:JSON.stringify({order_id:orderId, paypal_order_id:paypalOrderId})});
   if(r.data && r.data.ok){
-    hefgePayPalBanner('PAYMENT VERIFIED. Opening your settings\u2026');
+    hefgePayPalBanner('PAYMENT VERIFIED. Opening your purchase\u2026');
     location.href=r.data.redirect_url||('/account.html?payment=success&provider=paypal&order_id='+encodeURIComponent(orderId));
     return;
   }
@@ -436,7 +436,7 @@ window.hefgeShowPaymentChoice=function(order, containerId){
   const usd=hefgeOrderUsd(order);
   box.innerHTML=`<div class="panel" style="border-color:#00FF88"><span class="badge green">CHOOSE PAYMENT</span>
     <h3 style="margin:8px 0 4px">${esc(order.product_name||order.product_name_snapshot||'HEFGE')} — ORDER SAVED</h3>
-    <p class="muted small">Order ${esc(order.id)}. Pick where you are paying from. Settings unlock only after server verification.</p>
+    <p class="muted small">Order ${esc(order.id)}. Pick where you are paying from. Your purchase unlocks only after server verification.</p>
     <div class="grid cols2" style="margin-top:12px">
       <div class="panel"><span class="badge">NIGERIA</span><h3 style="margin:8px 0 2px">₦${ngn} — PAYSTACK</h3><p class="muted small">Card, bank transfer or USSD.</p><button class="btn full" id="paystackChoice-${safe}" type="button">PAY ₦${ngn} WITH PAYSTACK →</button></div>
       <div class="panel featured"><span class="badge green">INTERNATIONAL</span><h3 style="margin:8px 0 2px">$${usd} USD — PAYPAL</h3><p class="muted small">PayPal balance or card through PayPal.</p><div id="paypalButtons-${safe}" style="margin-top:12px;min-height:110px"><p class="muted small" style="margin:0">Loading PayPal / Card options…</p></div></div>
@@ -448,7 +448,7 @@ window.hefgeShowPaymentChoice=function(order, containerId){
 };
 async function hefgeCompleteOrder(orderId, btn, productId, priceKobo){
   const box=document.getElementById('pay-choice-'+orderId);
-  const order={id:orderId, product_id:productId||'prod_pro', product_name:productId==='prod_regenerate'?'REGENERATE':'PRO', price_kobo:priceKobo||(productId==='prod_regenerate'?20000:50000)};
+  const order={id:orderId, product_id:productId||'prod_pro', product_name:productId==='prod_regenerate'?'REGENERATE':(String(productId||'').startsWith('prod_hud_')?(String(productId).slice(-1)+' FINGER HUD CODE'):'PRO'), price_kobo:priceKobo||(productId==='prod_regenerate'?20000:50000)};
   if(box){ window.hefgeShowPaymentChoice(order, 'pay-choice-'+orderId); return; }
   if(btn) btn.textContent='STARTING...';
   await hefgeStartPaystack(orderId, null);
@@ -461,8 +461,8 @@ async function loadPacks(){
   // v17: FREE / PRO ₦500 / REGENERATE ₦200. Prices fixed here + enforced on server.
   const cards=[
     {name:'FREE',badge:'WATCH 1 AD',price:'N0',unit:'/ PROFILE',desc:'Calibrated to your phone. Free instant unlock all 6 numbers.',feats:['General, Red Dot, 2X, 4X, Sniper, Free Look','DPI + fire button guide','Adjust later = 1 ad each'],href:'/customize.html?product=free',cta:'GET FREE',featured:false,foot:'NO PAYMENT'},
-    {name:'PRO',badge:'MOST POPULAR',price:'N500 / $2.99',unit:'/ PROFILE',desc:'Full profile, no ads. If it feels wrong, adjust it 5 times free.',feats:['Everything in Free, fully tuned','DPI + HUD + gyro tuning','5 FREE adjusts, no ads'],href:'/customize.html?product=prod_pro',cta:'CHOOSE PRO',featured:true,foot:'₦500 PAYSTACK · $2.99 PAYPAL'},
-    {name:'REGENERATE',badge:'OLD SETTINGS?',price:'N200 / $1.99',unit:'/ FIX',desc:'Your old sensitivity stopped working? Type it in, pick the problem, we correct it.',feats:['Uses YOUR old numbers','Fixes flying / body / shaking / slow','Saved in My Account'],href:'/regenerate.html',cta:'REGENERATE MINE',featured:false,foot:'₦200 PAYSTACK · $1.99 PAYPAL'}
+    {name:'PRO',badge:'MOST POPULAR',price:'N500 / $1.00',unit:'/ PROFILE',desc:'Full profile, no ads. If it feels wrong, adjust it 5 times free.',feats:['Everything in Free, fully tuned','DPI + HUD guide + gyro tuning','5 FREE adjusts, no ads'],href:'/customize.html?product=prod_pro',cta:'CHOOSE PRO',featured:true,foot:'₦500 PAYSTACK · $1.00 PAYPAL'},
+    {name:'REGENERATE',badge:'OLD SETTINGS?',price:'N200 / $0.59',unit:'/ FIX',desc:'Your old sensitivity stopped working? Type it in, pick the problem, we correct it.',feats:['Uses YOUR old numbers','Fixes flying / body / shaking / slow','Saved in My Account'],href:'/regenerate.html',cta:'REGENERATE MINE',featured:false,foot:'₦200 PAYSTACK · $0.59 PAYPAL'}
   ];
   el.innerHTML=cards.map(p=>`<div class="panel ${p.featured?'featured':''}"><div style="display:flex;justify-content:space-between;align-items:start;gap:8px"><h3 style="margin:0">${p.name}</h3><span class="badge ${p.featured?'green':''}">${p.badge}</span></div><p class="muted">${p.desc}</p><div class="price">${p.price} <small>${p.unit}</small></div><ul class="features">${p.feats.map(f=>`<li>${f}</li>`).join('')}</ul><a class="btn ${p.featured?'':'btn-outline'} full" href="${p.href}">${p.cta} &rarr;</a><p class="muted small" style="text-align:center">${p.foot}</p></div>`).join('');
 }
@@ -662,7 +662,7 @@ const scanBtn=document.getElementById('scanBtn'); if(scanBtn) scanBtn.onclick=ru
     const el=document.getElementById('prodSummary'); if(!el) return;
     const name=isPro?'PRO':'FREE'; const price=isPro?500:0;
     const desc=isPro?'Full profile + DPI + HUD + gyro tuning + 5 free adjusts. No ads.':'Free instant unlock. Adjust later = 1 ad each.';
-    el.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><span class="badge">SELECTED PACKAGE</span><h3 style="margin:8px 0 4px">${name}</h3><p class="muted" style="margin:0">${desc}</p><p class="muted small" style="margin:6px 0 0">Old sensitivity not working? <a href="/regenerate.html" style="color:var(--cyan)">Regenerate it for N200 &rarr;</a></p></div><div style="text-align:right"><div class="price">N${price.toLocaleString()}</div><p class="muted small" style="margin:0">${isPro?'₦500 PAYSTACK · $2.99 PAYPAL':'WATCH 1 AD'}</p></div></div>`;
+    el.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><span class="badge">SELECTED PACKAGE</span><h3 style="margin:8px 0 4px">${name}</h3><p class="muted" style="margin:0">${desc}</p><p class="muted small" style="margin:6px 0 0">Old sensitivity not working? <a href="/regenerate.html" style="color:var(--cyan)">Regenerate it for N200 &rarr;</a></p></div><div style="text-align:right"><div class="price">N${price.toLocaleString()}</div><p class="muted small" style="margin:0">${isPro?'₦500 PAYSTACK · $1.00 PAYPAL':'WATCH 1 AD'}</p></div></div>`;
   })();
   function collect(){
     const p=selectedPhone;
@@ -713,7 +713,7 @@ const scanBtn=document.getElementById('scanBtn'); if(scanBtn) scanBtn.onclick=ru
     window._hefgeFreeRows = rows;
     const blurred = rows.map(r=>`<div class="free-row" style="display:flex;justify-content:space-between;padding:11px 2px;border-bottom:1px solid var(--line);opacity:.45;filter:blur(5px);user-select:none"><span><b>${r[0]}</b></span><span>...</span></div>`).join('');
     const breakdown = `<div class="panel" style="margin-top:12px;background:#04070F;border-color:#00FF88"><h3 style="margin:0">HOW WE CALCULATED - NO FAKE</h3><p class="muted small">Every number below is from your real scan + your confirm + your drag test. Nothing invented.</p><div style="margin-top:10px;display:grid;gap:6px"><div>• <b>Base Anchor:</b> 182 -10 (HEFGE Anchor v4)</div><div>• <b>Refresh (measured):</b> ${rs.refresh_raw? rs.refresh_raw.join(', ')+' fps - using '+rs.refresh_measured+' Hz (median - we do NOT round 88 to 90)' : 'Not scanned yet'}</div><div>• <b>GPU (WebGL, real):</b> ${gpuClean}</div><div>• <b>RAM bucket (real):</b> ${rs.ram_gb? rs.ram_gb+' GB' : 'Hidden by browser'} • <b>CPU:</b> ${rs.cpu_cores? rs.cpu_cores+' cores' : 'Unknown'}</div><div>• <b>Screen pixels (browser CSS, not inches):</b> ${rs.css_w? rs.css_w+' x '+rs.css_h+' px, DPR '+rs.dpr : 'Not scanned'}</div><div>• <b>Your model (you typed):</b> ${modelVal}</div><div>• <b>Your screen (you confirmed):</b> ${window.hefgeConfirmedScreenLabel||'Normal (~6.6")'} - estimated ${window.hefgeConfirmedScreen||6.6} inch from your pick, not measured by browser</div><div>• <b>Your drag test:</b> ${dt? 'Avg '+dt.avgTime+'ms, Speed '+dt.avgSpeed+' px/s, Control '+dt.control : 'Skipped - used Balanced (500ms default)'}</div><div>• <b>Grip:</b> ${document.getElementById('grip')?.value||'claw4'} • <b>Style:</b> ${document.getElementById('style')?.value||'balanced'}</div></div>${(freeR.explanations&&freeR.explanations.length)? `<div style="margin-top:12px"><b>ENGINE SAID:</b><ul style="margin:6px 0 0;padding-left:18px" class="muted small">${freeR.explanations.map(e=>`<li>${e}</li>`).join('')}</ul></div>` : ''}<p class="muted small" style="margin-top:10px">If any input above is wrong, fix it and tap GENERATE again - numbers will change because they come from inputs, not a fixed fake table.</p></div>`;
-    return `<div class="panel" style="border-color:#00C2FF"><div><span class="badge">FREE - CONFIRM FREE UNLOCK</span><h3 style="margin:8px 0 2px">FREE (60s)</h3><p class="muted small" style="margin:0">All 6 numbers are blurred until you tap unlock. Free profile, no payment and no fake timer.</p></div><div id="freeRows" style="margin-top:12px;display:grid;gap:0">${blurred}</div><div id="freeAdBox" style="margin-top:14px;border:1px dashed #334155;padding:12px;text-align:center;background:#04070F"><p class="muted small" style="margin:0">Free profile. Ads may appear on public pages after AdSense approval.</p><p id="freeAdTimer" class="muted small" style="margin:8px 0 0">Tap unlock to show your free settings.</p></div><button class="btn full" id="freeWatchBtn" style="margin-top:12px" onclick="window.hefgeWatchAdForFree()">UNLOCK FREE SETTINGS</button><button class="btn btn-outline" id="dlFreeBtn" style="display:none;margin-top:10px">DOWNLOAD FREE SETTINGS (.txt)</button><p class="muted small" style="margin-top:8px">After ad + 60s timer, all 6 Free numbers unblur + Download appears. Each Adjust after that needs 1 more ad (60s).</p></div><div class="panel" style="margin-top:12px"><div><span class="badge">PRO - ₦500 / $2.99 - LOCKED</span><h3 style="margin:8px 0 2px">PRO - ₦500 / $2.99</h3><p class="muted small" style="margin:0">Full settings after payment + 5 free adjusts, no ads.</p></div><div style="margin-top:12px;display:grid;gap:0;opacity:.45;filter:blur(3px);user-select:none">${rows.map(r=>`<div style="display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span>...</span></div>`).join('')}</div><button class="btn full" style="margin-top:12px" onclick="window.hefgeUnlock('prod_pro')">PAY PRO - ₦500 / $2.99</button><a class="btn btn-outline full" style="margin-top:10px" href="/regenerate.html">OLD SENSITIVITY NOT WORKING? REGENERATE - ₦200 / $1.99</a></div><p class="muted small" style="margin-top:10px">Pay once. Full settings in My Account after payment. If it feels wrong, use <a href="/adjust.html" style="color:var(--cyan)">Adjust Tool</a></p>` + breakdown;
+    return `<div class="panel" style="border-color:#00C2FF"><div><span class="badge">FREE - CONFIRM FREE UNLOCK</span><h3 style="margin:8px 0 2px">FREE (60s)</h3><p class="muted small" style="margin:0">All 6 numbers are blurred until you tap unlock. Free profile, no payment and no fake timer.</p></div><div id="freeRows" style="margin-top:12px;display:grid;gap:0">${blurred}</div><div id="freeAdBox" style="margin-top:14px;border:1px dashed #334155;padding:12px;text-align:center;background:#04070F"><p class="muted small" style="margin:0">Free profile. Ads may appear on public pages after AdSense approval.</p><p id="freeAdTimer" class="muted small" style="margin:8px 0 0">Tap unlock to show your free settings.</p></div><button class="btn full" id="freeWatchBtn" style="margin-top:12px" onclick="window.hefgeWatchAdForFree()">UNLOCK FREE SETTINGS</button><button class="btn btn-outline" id="dlFreeBtn" style="display:none;margin-top:10px">DOWNLOAD FREE SETTINGS (.txt)</button><p class="muted small" style="margin-top:8px">After ad + 60s timer, all 6 Free numbers unblur + Download appears. Each Adjust after that needs 1 more ad (60s).</p></div><div class="panel" style="margin-top:12px"><div><span class="badge">PRO - ₦500 / $1.00 - LOCKED</span><h3 style="margin:8px 0 2px">PRO - ₦500 / $1.00</h3><p class="muted small" style="margin:0">Full settings after payment + 5 free adjusts, no ads.</p></div><div style="margin-top:12px;display:grid;gap:0;opacity:.45;filter:blur(3px);user-select:none">${rows.map(r=>`<div style="display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span>...</span></div>`).join('')}</div><button class="btn full" style="margin-top:12px" onclick="window.hefgeUnlock('prod_pro')">PAY PRO - ₦500 / $1.00</button><a class="btn btn-outline full" style="margin-top:10px" href="/regenerate.html">OLD SENSITIVITY NOT WORKING? REGENERATE - ₦200 / $0.59</a></div><p class="muted small" style="margin-top:10px">Pay once. Full settings in My Account after payment. If it feels wrong, use <a href="/adjust.html" style="color:var(--cyan)">Adjust Tool</a></p>` + breakdown;
   }
   window.hefgeWatchAdForFree = function(){
     const btn=document.getElementById('freeWatchBtn'); const timer=document.getElementById('freeAdTimer');
@@ -801,7 +801,7 @@ function initRegister(){
   btn.onclick=async()=>{
     const email=document.getElementById('em').value.trim();
     const r=await api('/api/auth/register',{method:'POST', body:JSON.stringify({email, password:document.getElementById('pw').value, display_name:document.getElementById('nm').value})});
-    if(r.data.ok && r.data.token){ localStorage.setItem('hefge_token', r.data.token); localStorage.setItem('hefge_email', email); location.href='/account.html'; }
+    if(r.data.ok && r.data.token){ localStorage.setItem('hefge_token', r.data.token); localStorage.setItem('hefge_email', email); const ret=new URLSearchParams(location.search).get('return') || localStorage.getItem('hefge_return_to') || '/account.html'; localStorage.removeItem('hefge_return_to'); location.href=ret; }
     else document.getElementById('msg').textContent=r.data.error||'Register failed';
   };
 }
@@ -823,7 +823,7 @@ function initAccount(){
   const params=new URLSearchParams(location.search); const payStatus=params.get('payment'); const payRef=params.get('reference')||'';
   wrap.innerHTML=`${payStatus==='success'?`<div class="notice success"><b>PAYMENT SUCCESSFUL.</b> Your settings are below. ${payRef?'Ref: '+esc(payRef):''}</div>`:payStatus==='failed'?`<div class="notice">Payment did not complete. Order still pending. Try again from Customize.</div>`:''}
   <section style="padding:10px 0"><div class="kicker">My Account</div><h1 style="font-size:32px">MY ACCOUNT</h1><p class="muted">Signed in as <b>${esc(localStorage.getItem('hefge_email')||'')}</b></p></section>
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-outline small" id="signoutBtn">SIGN OUT</button><a class="btn small" href="/regenerate.html">REGENERATE OLD - ₦200 / $1.99</a><a class="btn btn-outline small" href="/adjust.html">ADJUST TOOL</a></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-outline small" id="signoutBtn">SIGN OUT</button><a class="btn small" href="/regenerate.html">REGENERATE OLD - ₦200 / $0.59</a><a class="btn btn-outline small" href="/adjust.html">ADJUST TOOL</a></div>
   <div class="stat-row" style="margin-top:14px"><div class="stat"><label>ORDERS</label><b id="statOrders">&mdash;</b></div><div class="stat"><label>PAID RESULTS</label><b id="statResults">&mdash;</b></div><div class="stat"><label>ACCOUNT</label><b style="font-size:16px">ACTIVE</b></div></div>
   <section class="section"><h2>Orders</h2><div id="orders">${skeleton(2)}</div></section>
   <section class="section"><h2>My Results</h2><div id="results">${skeleton(2)}</div></section>`;
@@ -831,7 +831,7 @@ function initAccount(){
   api('/api/me/orders').then(({status,data})=>{
     if(status===401){ document.getElementById('orders').innerHTML=`<div class="panel"><b>SERVER REJECTED TOKEN (401)</b><p class="muted">Login saved, but server says token is invalid. This is a JWT_SECRET mismatch on the Worker, not D1. Sign out and sign in again on this page. If it still says 401, check Cloudflare Secrets: JWT_SECRET must exist and not have been changed after login.</p><button class="btn" onclick="localStorage.removeItem('hefge_token');location.href='/login.html'">SIGN IN AGAIN</button></div>`; return; }
     const orders=data.orders||[]; const so=document.getElementById('statOrders'); if(so) so.textContent=orders.length;
-    document.getElementById('orders').innerHTML=orders.map(o=>{ const isPending=o.status==='pending'; const isPaid=o.status==='paid'; return `<div class="order-row" style="cursor:pointer"><div><b>${esc(o.product_name_snapshot)}</b><p class="muted small">${esc(o.created_at)} &middot; ${o.payment_provider==='paypal'?'PayPal '+esc(o.paypal_order_id||'-'):'Ref '+esc(o.paystack_reference||'-')} &middot; ${esc(o.id)}</p>${isPending?`<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn small" onclick="event.stopPropagation();hefgeCompleteOrder('${esc(o.id)}',this,'${esc(o.product_id||'prod_pro')}',${Number(o.price_kobo||50000)})">COMPLETE PAYMENT &rarr;</button><button class="btn small btn-outline" onclick="event.stopPropagation();hefgeCancelOrder('${esc(o.id)}')">CANCEL</button></div><p class="muted small">Tap Complete, then choose Paystack Nigeria or PayPal International. Or Cancel to remove this pending order.</p><div id="pay-choice-${esc(o.id)}" style="margin-top:10px"></div>`:isPaid?`<div style=\"margin-top:10px;display:flex;gap:8px;flex-wrap:wrap\"><button class=\"btn small\" onclick=\"event.stopPropagation();hefgeViewResult('${esc(o.id)}',this)\">VIEW MY SENSITIVITY &rarr;</button></div><div id=\"result-${esc(o.id)}\" style=\"margin-top:10px\"></div><p class=\"muted small\" style=\"margin-top:8px\">Tap View to open your paid settings. They also appear in My Results below.</p>`:`<p class="muted small" style="margin-top:8px">Cancelled</p>`}</div><div style="text-align:right"><div style="font-weight:800">${o.payment_provider==='paypal'&&o.payment_amount_cents?'$'+(o.payment_amount_cents/100).toFixed(2):'N'+(o.price_kobo/100).toLocaleString()}</div><span class="status ${isPaid?'paid':isPending?'pending':'failed'}">${esc(o.status)}</span></div></div>`; }).join('')||'<div class="empty"><h3>No orders yet</h3><p class="muted">Start with a package.</p><a class="btn" href="/customize.html">START &rarr;</a></div>';
+    document.getElementById('orders').innerHTML=orders.map(o=>{ const isPending=o.status==='pending'; const isPaid=o.status==='paid'; const isHud=String(o.product_id||'').startsWith('prod_hud_'); const hudFinger=isHud?String(o.product_id).slice(-1):''; return `<div class="order-row" style="cursor:pointer"><div><b>${esc(o.product_name_snapshot)}</b><p class="muted small">${esc(o.created_at)} &middot; ${o.payment_provider==='paypal'?'PayPal '+esc(o.paypal_order_id||'-'):'Ref '+esc(o.paystack_reference||'-')} &middot; ${esc(o.id)}</p>${isPending?`<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn small" onclick="event.stopPropagation();hefgeCompleteOrder('${esc(o.id)}',this,'${esc(o.product_id||'prod_pro')}',${Number(o.price_kobo||50000)})">COMPLETE PAYMENT &rarr;</button><button class="btn small btn-outline" onclick="event.stopPropagation();hefgeCancelOrder('${esc(o.id)}')">CANCEL</button></div><p class="muted small">Tap Complete, then choose Paystack Nigeria or PayPal International. Or Cancel to remove this pending order.</p><div id="pay-choice-${esc(o.id)}" style="margin-top:10px"></div>`:isPaid?(isHud?`<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><a class="btn small" href="/hud.html?finger=${hudFinger}">OPEN MY ${hudFinger}-FINGER HUD CODE &rarr;</a></div><p class="muted small" style="margin-top:8px">Paid HUD unlock. Copy the code on the HUD page.</p>`:`<div style=\"margin-top:10px;display:flex;gap:8px;flex-wrap:wrap\"><button class=\"btn small\" onclick=\"event.stopPropagation();hefgeViewResult('${esc(o.id)}',this)\">VIEW MY SENSITIVITY &rarr;</button></div><div id=\"result-${esc(o.id)}\" style=\"margin-top:10px\"></div><p class=\"muted small\" style=\"margin-top:8px\">Tap View to open your paid settings. They also appear in My Results below.</p>`):`<p class="muted small" style="margin-top:8px">Cancelled</p>`}</div><div style="text-align:right"><div style="font-weight:800">${o.payment_provider==='paypal'&&o.payment_amount_cents?'$'+(o.payment_amount_cents/100).toFixed(2):'N'+(o.price_kobo/100).toLocaleString()}</div><span class="status ${isPaid?'paid':isPending?'pending':'failed'}">${esc(o.status)}</span></div></div>`; }).join('')||'<div class="empty"><h3>No orders yet</h3><p class="muted">Start with a package.</p><a class="btn" href="/customize.html">START &rarr;</a></div>';
   });
   api('/api/me/results').then(({data})=>{
     const results=data.results||[]; const sr=document.getElementById('statResults'); if(sr) sr.textContent=results.length;
@@ -884,6 +884,19 @@ function initAdmin(){
       <div class="admin-stat"><label>PAYPAL REVENUE</label><b>${moneyUsd(o.paypal_revenue_cents)}</b><small>International</small></div>
       <div class="admin-stat"><label>CUSTOMERS</label><b>${o.total_customers||0}</b><small>Registered users</small></div>
     </div>
+    <section class="panel admin-hud-panel">
+      <div class="kicker">HUD Codes // Customers Copy</div>
+      <h2>SET HUD CODES</h2>
+      <p class="muted small">Each finger is separate payment: ₦500 / $1.00. Set each layout in Free Fire, tap Share to generate the code, paste it here and save. Customers only see the code after paying for that finger. Leave blank if not ready, payment will stay disabled.</p>
+      <div class="admin-hud-grid">
+        <div><label>2-Finger HUD Code</label><input data-admin-hud="2" placeholder="#FFHUD..." autocomplete="off"></div>
+        <div><label>3-Finger HUD Code</label><input data-admin-hud="3" placeholder="#FFHUD..." autocomplete="off"></div>
+        <div><label>4-Finger HUD Code</label><input data-admin-hud="4" placeholder="#FFHUD..." autocomplete="off"></div>
+      </div>
+      <button type="button" class="btn full" id="saveHudCodes" style="margin-top:12px">SAVE HUD CODES</button>
+      <p id="hudAdminMsg" class="muted small"></p>
+      <a class="btn btn-outline small" href="/hud.html" target="_blank" rel="noopener">OPEN CUSTOMER HUD PAGE</a>
+    </section>
     <section class="section"><div class="admin-section-head"><h2>Users // Support</h2><span id="adminUserCount" class="muted small"></span></div>
       <input id="adminSearch" class="admin-search" placeholder="Search name or email..." value="${esc(query)}" autocomplete="off">
       <div class="admin-filters">
@@ -896,6 +909,18 @@ function initAdmin(){
     </section>
     <section class="section"><h2>Recent Orders</h2><div id="ao">${(o.recent_orders||[]).map(x=>`<button type="button" class="admin-order-card" data-open-user="${esc(x.user_id||'')}"><span><b>${esc(x.product_name_snapshot||x.product_id||'Order')}</b><small>${esc(x.customer_email||'')}</small><small>${esc(fmtDate(x.created_at))}</small></span><span class="admin-user-side"><b>${orderMoney(x)}</b><span class="status ${statusClass(x.status)}">${esc(x.status)}</span><small>Tap for profile ›</small></span></button>`).join('')||'<div class="empty"><p class="muted">No orders yet.</p></div>'}</div></section>`;
     document.getElementById('asignout').onclick=()=>{ localStorage.removeItem('hefge_admin_token'); location.reload(); };
+    apiAdmin('/api/admin/hud').then(({data})=>{ if(data.ok) (data.huds||[]).forEach(h=>{ const inp=wrap.querySelector('[data-admin-hud="'+h.finger+'"]'); if(inp) inp.value=h.code||''; }); });
+    const saveHudBtn=document.getElementById('saveHudCodes');
+    if(saveHudBtn) saveHudBtn.onclick=async()=>{
+      const msg=document.getElementById('hudAdminMsg');
+      const huds=['2','3','4'].map(f=>({finger:f, code:(wrap.querySelector('[data-admin-hud="'+f+'"]')?.value||'').trim()}));
+      const bad=huds.find(h=>h.code && !/^#FFHUD[A-Za-z0-9_-]{6,70}$/.test(h.code));
+      if(bad){ msg.textContent=bad.finger+'-finger code is not correct. It must start with #FFHUD and have no spaces.'; return; }
+      saveHudBtn.disabled=true; saveHudBtn.textContent='SAVING...'; msg.textContent='';
+      const r=await apiAdmin('/api/admin/hud',{method:'POST',body:JSON.stringify({huds})});
+      saveHudBtn.disabled=false; saveHudBtn.textContent='SAVE HUD CODES';
+      msg.innerHTML=r.data.ok?'<b style="color:var(--green)">Saved. Customers who pay for that finger can copy now.</b>':esc(r.data.error||'Save failed.');
+    };
     document.getElementById('adminSearch').oninput=e=>{ query=e.target.value; renderUsers(); };
     wrap.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{ filter=b.getAttribute('data-filter'); renderDashboard(); const inp=document.getElementById('adminSearch'); if(inp){inp.focus(); inp.setSelectionRange(inp.value.length,inp.value.length);} });
     wrap.querySelectorAll('#ao [data-open-user]').forEach(b=>b.onclick=()=>{ const id=b.getAttribute('data-open-user'); if(id) openUser(id); });
@@ -968,7 +993,7 @@ function initAdmin(){
         <p class="muted small">Provider: <b style="color:#fff">${esc(x.payment_provider||'paystack')}</b>${x.payment_reference?' · Ref: '+esc(x.payment_reference):''}${x.paypal_order_id?' · PayPal: '+esc(x.paypal_order_id):''}</p>
         <p class="muted small admin-mono">Order ID: ${esc(x.id)}</p>
         ${deviceLine(x.device_input)}
-        ${r?`<h3 style="margin:14px 0 8px">Sensitivity result</h3>${settingGrid(r.settings)}<p class="muted small">${esc(r.profile_name||'')} · Engine ${esc(r.engine_version||'')} · ${esc(fmtDate(r.created_at))}</p>`:(x.status==='paid'?'<p class="muted small">Paid, but no saved result found for this order.</p>':'')}
+        ${r?`<h3 style="margin:14px 0 8px">Sensitivity result</h3>${settingGrid(r.settings)}<p class="muted small">${esc(r.profile_name||'')} · Engine ${esc(r.engine_version||'')} · ${esc(fmtDate(r.created_at))}</p>`:(x.status==='paid'?(String(x.product_id||'').startsWith('prod_hud_')?'<p class="muted small">Paid HUD order. Customer copies the code on the HUD page.</p>':'<p class="muted small">Paid, but no saved result found for this order.</p>'):'')}
         ${x.device_input&&Object.keys(x.device_input).length?`<details class="admin-details"><summary>View raw device/support data</summary><pre>${esc(JSON.stringify(x.device_input,null,2))}</pre></details>`:''}
       </div>`; }).join('')||'<div class="empty"><p class="muted">This user has no orders yet.</p></div>'}
     </section>`;
@@ -1001,6 +1026,79 @@ function initAdmin(){
   });
 }
 
+// ===== v34 PAID HUD PER FINGER =====
+const HEFGE_HUD_LAYOUTS={
+  '2':{
+    name:'HEFGE 2-Finger Clean Drag', tag:'BEST FOR BEGINNERS + SMALL PHONES',
+    desc:'Two thumbs only. Fire sits where your right thumb rests, with clear space above it for drag headshots. Gloo is beside your left thumb for fast wall.',
+    fingers:[['Left thumb','Move + Gloo Wall'],['Right thumb','Aim drag + Fire + Jump + Scope']],
+    specs:[['FIRE','54%'],['SCOPE','42%'],['JUMP','46%'],['CROUCH','42%'],['GLOO','50%'],['JOYSTICK','58%'],['RELOAD','38%'],['ABILITY','42%']],
+    buttons:[['MOVE',12,24,15,'move'],['GLOO',27,35,10,''],['CROUCH',27,59,9,''],['ABILITY',59,43,9,''],['SCOPE',71,49,10,''],['JUMP',89,59,10,''],['RELOAD',69,23,9,''],['FIRE',87,28,15,'fire'],['WEAPON',52,15,13,'pill']],
+    tips:['Leave the area above FIRE empty. That is your drag lane.','If you miss FIRE, increase it by 3%. If you tap it by mistake, reduce it by 3%.','Keep bag/map opacity low so they do not block your view.']
+  },
+  '3':{
+    name:'HEFGE 3-Finger Drag Control', tag:'RECOMMENDED // BEST BALANCE',
+    desc:'Left index finger fires from the top-left. Your right thumb is free to aim and drag, while your left thumb moves and builds gloo wall.',
+    fingers:[['Left thumb','Move + Gloo Wall'],['Left index','Fire + Crouch'],['Right thumb','Aim drag + Scope + Jump']],
+    specs:[['LEFT FIRE','50%'],['RIGHT FIRE','46%'],['SCOPE','42%'],['JUMP','46%'],['CROUCH','42%'],['GLOO','50%'],['JOYSTICK','56%'],['ABILITY','40%']],
+    buttons:[['FIRE',10,79,13,'fire'],['ABILITY',23,72,9,''],['CROUCH',10,55,10,''],['MOVE',12,24,15,'move'],['GLOO',27,35,10,''],['AIM / DRAG',59,45,18,'aim'],['SCOPE',73,48,10,''],['JUMP',89,59,10,''],['RELOAD',69,22,9,''],['FIRE',88,25,12,'fire'],['WEAPON',52,15,13,'pill']],
+    tips:['Shoot mainly with the top-left FIRE. The right FIRE is backup.','Crouch is under left FIRE, so you can crouch-fire without stopping your aim.','Give it 3 days in Training + Clash Squad before ranked.']
+  },
+  '4':{
+    name:'HEFGE 4-Finger Claw Control', tag:'PRO CLAW // FASTEST ACTIONS',
+    desc:'Both index fingers work the top corners. You can move, aim, fire, scope, jump and crouch at the same time.',
+    fingers:[['Left thumb','Move + Gloo Wall'],['Left index','Fire + Ability'],['Right thumb','Aim drag + backup Fire'],['Right index','Scope + Jump + Crouch']],
+    specs:[['LEFT FIRE','47%'],['RIGHT FIRE','44%'],['SCOPE','42%'],['JUMP','44%'],['CROUCH','40%'],['GLOO','48%'],['JOYSTICK','54%'],['ABILITY','40%']],
+    buttons:[['FIRE',10,79,13,'fire'],['ABILITY',23,70,9,''],['MOVE',12,24,15,'move'],['GLOO',27,35,10,''],['AIM / DRAG',56,42,17,'aim'],['CROUCH',77,68,9,''],['SCOPE',90,79,11,''],['JUMP',90,55,10,''],['RELOAD',69,22,9,''],['FIRE',88,25,11,'fire'],['WEAPON',52,15,13,'pill']],
+    tips:['Do not stretch. If your hand shakes, go back to 3-finger.','Jump and crouch are close for right index, but leave a small gap to avoid mistaps.','Start with these sizes. After 3 days, reduce top buttons by 2-3% only if they feel too big.']
+  }
+};
+function hefgeHudDiagram(layout){
+  return `<div class="hud-phone" aria-label="HUD layout diagram"><span class="hud-cross">+</span>${layout.buttons.map(b=>`<span class="hud-btn ${b[4]}" style="left:${b[1]}%;bottom:${b[2]}%;width:${b[3]}%">${b[0]}</span>`).join('')}</div>`;
+}
+async function initHud(){
+  const wrap=document.getElementById('hudCards'); if(!wrap) return;
+  const params=new URLSearchParams(location.search);
+  let selected=['2','3','4'].includes(params.get('finger'))?params.get('finger'):'all';
+  let codes={};
+  try{ const {data}=await api('/api/hud'); if(data.ok) (data.huds||[]).forEach(h=>codes[String(h.finger)]=h); }catch(e){}
+  const statusEl=document.getElementById('hudStatus');
+  if(statusEl && params.get('payment')==='success') statusEl.innerHTML='<div class="callout"><b>PAYMENT SUCCESS.</b> If your code is unlocked below, tap COPY. If it still shows locked, refresh once. Do not pay again.</div>';
+  if(statusEl && params.get('payment')==='failed') statusEl.innerHTML='<div class="callout"><b>PAYMENT NOT VERIFIED.</b> Nothing unlocked. If money left your account, do not pay again. Contact HEFGE with your receipt.</div>';
+  function codeBox(f,h){
+    const code=String(h.code||'').trim();
+    if(h.unlocked && code) return `<div class="hud-code-box"><label>${f}-FINGER HUD CODE // PAID + UNLOCKED</label><div class="hud-code">${esc(code)}</div><button type="button" class="btn full" data-copy-hud="${esc(code)}">COPY ${f}-FINGER HUD CODE</button><p class="muted small">Paste it in Free Fire Custom HUD / Use Share Code. If it asks to sync sensitivity, choose keep your current sensitivity.</p></div>`;
+    if(h.unlocked && !code) return `<div class="hud-code-box"><label>${f}-FINGER HUD CODE // PAID</label><div class="hud-code muted">Code is being updated by HEFGE</div><p class="muted small">You already paid for ${f}-finger. Do not pay again. Check back here for the code.</p></div>`;
+    if(h.available){
+      const signedIn=!!getToken();
+      return `<div class="hud-code-box hud-locked"><label>${f}-FINGER HUD CODE // LOCKED</label><div class="hud-price">₦500 <span>/ $1.00</span></div><div class="hud-code muted">LOCKED #FFHUD••••••••</div><p class="muted small">Separate payment for ${f}-finger only. Paying for ${f}-finger does not unlock the other fingers. Nigeria: Paystack ₦500. International: PayPal $1.00.</p><button type="button" class="btn full" data-buy-hud="${f}">${signedIn?'UNLOCK':'SIGN IN TO UNLOCK'} ${f}-FINGER HUD - ₦500 / $1.00</button><p class="muted small" id="hudBuyStatus-${f}"></p><div id="hudPay-${f}"></div></div>`;
+    }
+    return `<div class="hud-code-box"><label>${f}-FINGER HUD CODE</label><div class="hud-code muted">Code is being set by HEFGE</div><button type="button" class="btn full" disabled style="opacity:.45">CODE COMING SOON - DO NOT PAY YET</button><p class="muted small">Payment opens after HEFGE saves the real ${f}-finger code. Use the layout diagram and button sizes above for now.</p></div>`;
+  }
+  function render(){
+    document.querySelectorAll('[data-hud-filter]').forEach(b=>b.classList.toggle('active',b.getAttribute('data-hud-filter')===selected));
+    const fingers=selected==='all'?['2','3','4']:[selected];
+    wrap.innerHTML=fingers.map(f=>{
+      const l=HEFGE_HUD_LAYOUTS[f], h=codes[f]||{};
+      return `<article class="panel hud-card" id="hud-${f}"><div class="hud-card-head"><div><span class="badge green">${f} FINGER // ₦500 / $1.00</span><h2>${esc(l.name)}</h2><p class="kicker">${esc(l.tag)}</p></div><div class="hud-finger-num">${f}</div></div><p class="muted">${esc(l.desc)}</p>${hefgeHudDiagram(l)}<div class="hud-fingers">${l.fingers.map(x=>`<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('')}</div><h3>Button sizes to set</h3><div class="hud-specs">${l.specs.map(x=>`<div><label>${x[0]}</label><b>${x[1]}</b></div>`).join('')}</div><ul class="features">${l.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>${codeBox(f,h)}</article>`;
+    }).join('');
+    wrap.querySelectorAll('[data-copy-hud]').forEach(btn=>btn.onclick=async()=>{ const code=btn.getAttribute('data-copy-hud'); try{ await navigator.clipboard.writeText(code); const old=btn.textContent; btn.textContent='COPIED ✓ NOW PASTE IN FREE FIRE'; setTimeout(()=>btn.textContent=old,1800); }catch(e){ prompt('Copy this HUD code:',code); } });
+    wrap.querySelectorAll('[data-buy-hud]').forEach(btn=>btn.onclick=async()=>{
+      const f=btn.getAttribute('data-buy-hud'); const ret='/hud.html?finger='+f;
+      if(!getToken()){ localStorage.setItem('hefge_return_to',ret); location.href='/login.html?return='+encodeURIComponent(ret); return; }
+      const st=document.getElementById('hudBuyStatus-'+f); btn.disabled=true; const old=btn.textContent; btn.textContent='CREATING ORDER...'; if(st) st.textContent='';
+      const r=await api('/api/orders',{method:'POST', body:JSON.stringify({product_id:'prod_hud_'+f, device_input:{type:'hud', finger:f}})});
+      if(r.status===401){ localStorage.removeItem('hefge_token'); localStorage.setItem('hefge_return_to',ret); location.href='/login.html?return='+encodeURIComponent(ret); return; }
+      if(r.data && r.data.already_unlocked){ location.href=ret+'&payment=success'; return; }
+      if(!r.data || !r.data.ok || !r.data.order){ btn.disabled=false; btn.textContent=old; if(st) st.textContent=(r.data&&r.data.error)||'Could not start HUD payment. Try again.'; return; }
+      btn.textContent='CHOOSE PAYMENT BELOW'; window.hefgeShowPaymentChoice(r.data.order, 'hudPay-'+f);
+    });
+  }
+  document.querySelectorAll('[data-hud-filter]').forEach(b=>b.onclick=()=>{ selected=b.getAttribute('data-hud-filter'); render(); });
+  render();
+  if(selected!=='all') setTimeout(()=>document.getElementById('hud-'+selected)?.scrollIntoView({behavior:'smooth',block:'start'}),250);
+}
+
 function boot(){
   hefgeHandlePayPalReturn();
   updateAuthBtn();
@@ -1011,6 +1109,7 @@ function boot(){
   if(page==='register') initRegister();
   if(page==='account') initAccount();
   if(page==='admin') initAdmin();
+  if(page==='hud') initHud();
   document.querySelectorAll('.bottomnav a').forEach(a=>{ if(a.getAttribute('href')===location.pathname) a.classList.add('active'); });
 }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', boot); else boot();

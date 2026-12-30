@@ -27,5 +27,3 @@ TEST AFTER DEPLOY
 3. Tap a recent order, confirm it opens that user.
 4. On your own test user, generate + reset password, sign out customer, sign in with temporary password.
 5. Confirm old customer session no longer loads account/orders.
-
-FIX INCLUDED: robots/sitemap/ads.txt Worker strings converted to valid template literals (v31 src had multiline double-quoted strings that fail JS syntax check).

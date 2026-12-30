@@ -1,18 +1,12 @@
-// HEFGE Sensitivity Lab - Worker v32 ADMIN USER PROFILES + PASSWORD RESET + PAYSTACK
+// HEFGE Sensitivity Lab - Worker v34 PAID HUD PER FINGER + PAYSTACK
 // FIX: login and /api/orders now use ONE token format. Old tokens with id / user_id / sub all accepted.
 // Exp accepted in seconds OR milliseconds. No D1 wipe. No auto-migrate.
-const HEFGE_APP_VERSION='1.2.0'; const HEFGE_APP_BUILD=12; const HEFGE_MIN_VERSION='1.0.0'; const HEFGE_APK_URL='https://github.com/emmanueleric103-dotcom/freefiresensi/releases/latest/download/hefge-debug.apk'; const HEFGE_CHANGELOG=['Real native scan - now reads your real phone model, screen inches, RAM, refresh rate','Permission sheet before scan - you approve before we read your phone','Compound engine v5 - per-user, per-phone sensitivity, never the same','Pro > Standard > Free - Pro gets full hardware + drag + fine tuning','Download page + outdated warning in app','REGENERATE ₦200 - fix old sensitivity that stopped working','PRO is ₦500 only - Standard removed','PayPal international checkout - PRO $2.99 / REGENERATE $1.99'];
-const HEFGE_ROBOTS_TXT = `User-agent: *
-Allow: /
-Allow: /api/app/version
-Disallow: /api/
-
-Sitemap: https://freefiresensitivity.hefge.cloud/sitemap.xml
-`;
-const HEFGE_SITEMAP_XML = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>https://freefiresensitivity.hefge.cloud/</loc><lastmod>2026-12-26</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/customize</loc><lastmod>2026-12-26</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/packages</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/regenerate</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-calculator</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/best-free-fire-sensitivity-android</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-headshot-settings</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-4gb-ram-headshot</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-infinix-hot</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-guide</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/download</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/faq</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/about</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/privacy</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/terms</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/contact</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>\n</urlset>\n`;
-const HEFGE_ADS_TXT = `google.com, pub-6373216794790278, DIRECT, f08c47fec0942fa0\n`;
+const HEFGE_APP_VERSION='1.2.0'; const HEFGE_APP_BUILD=12; const HEFGE_MIN_VERSION='1.0.0'; const HEFGE_APK_URL='https://github.com/emmanueleric103-dotcom/freefiresensi/releases/latest/download/hefge-debug.apk'; const HEFGE_CHANGELOG=['Real native scan - now reads your real phone model, screen inches, RAM, refresh rate','Permission sheet before scan - you approve before we read your phone','Compound engine v5 - per-user, per-phone sensitivity, never the same','Pro > Standard > Free - Pro gets full hardware + drag + fine tuning','Download page + outdated warning in app','REGENERATE ₦200 - fix old sensitivity that stopped working','PRO is ₦500 only - Standard removed','PayPal international checkout - PRO $1.00 / REGENERATE $0.59'];
+const HEFGE_ROBOTS_TXT = "User-agent: *\nAllow: /\nAllow: /api/app/version\nDisallow: /api/\n\nSitemap: https://freefiresensitivity.hefge.cloud/sitemap.xml\n";
+const HEFGE_SITEMAP_XML = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url><loc>https://freefiresensitivity.hefge.cloud/</loc><lastmod>2026-12-26</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/customize</loc><lastmod>2026-12-26</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/hud</loc><lastmod>2026-12-30</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/packages</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/regenerate</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-calculator</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/best-free-fire-sensitivity-android</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-headshot-settings</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-4gb-ram-headshot</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-infinix-hot</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-guide</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/download</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/faq</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/about</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/privacy</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/terms</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/contact</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>\n</urlset>\n";
+const HEFGE_ADS_TXT = "google.com, pub-6373216794790278, DIRECT, f08c47fec0942fa0\n";
 function contentTypeFor(p){ if(p.endsWith('.html')) return 'text/html; charset=utf-8'; if(p.endsWith('.js')) return 'application/javascript; charset=utf-8'; if(p.endsWith('.css')) return 'text/css; charset=utf-8'; if(p.endsWith('.xml')) return 'application/xml; charset=utf-8'; if(p.endsWith('.txt')) return 'text/plain; charset=utf-8'; if(p.endsWith('.json')) return 'application/json; charset=utf-8'; if(p.endsWith('.svg')) return 'image/svg+xml'; return 'application/octet-stream'; }
-function cleanToFile(path){ const map={'/':'index.html','/login':'login.html','/register':'register.html','/customize':'customize.html','/packages':'packages.html','/account':'account.html','/admin':'admin.html','/faq':'faq.html','/privacy':'privacy.html','/terms':'terms.html','/about':'about.html','/contact':'contact.html','/free-fire-sensitivity-calculator':'free-fire-sensitivity-calculator.html','/best-free-fire-sensitivity-android':'best-free-fire-sensitivity-android.html','/free-fire-headshot-settings':'free-fire-headshot-settings.html','/free-fire-sensitivity-guide':'free-fire-sensitivity-guide.html','/adjust':'adjust.html','/regenerate':'regenerate.html','/download':'download.html','/app':'download.html'}; if(map[path]) return map[path]; if(path.startsWith('/')) return path.slice(1); return path; }
+function cleanToFile(path){ const map={'/':'index.html','/login':'login.html','/register':'register.html','/customize':'customize.html','/hud':'hud.html','/free-fire-hud-code':'hud.html','/packages':'packages.html','/account':'account.html','/admin':'admin.html','/faq':'faq.html','/privacy':'privacy.html','/terms':'terms.html','/about':'about.html','/contact':'contact.html','/free-fire-sensitivity-calculator':'free-fire-sensitivity-calculator.html','/best-free-fire-sensitivity-android':'best-free-fire-sensitivity-android.html','/free-fire-headshot-settings':'free-fire-headshot-settings.html','/free-fire-sensitivity-guide':'free-fire-sensitivity-guide.html','/adjust':'adjust.html','/regenerate':'regenerate.html','/download':'download.html','/app':'download.html'}; if(map[path]) return map[path]; if(path.startsWith('/')) return path.slice(1); return path; }
 
 const HEFGE_NOINDEX_FILES=new Set(['login.html','register.html','account.html','admin.html','adjust.html']);
 function withSearchHeaders(res,path,file){
@@ -161,6 +155,7 @@ async function ensurePaymentColumns(env){
   hefgePaymentColumnsReady=true;
 }
 async function ensurePaidResult(env, order){
+  if(hudFingerForProduct(order.product_id)) return; // HUD unlock is the code on /hud, not a sensitivity result
   let existing=null;
   try{ existing=await env.DB.prepare('SELECT id FROM generated_results WHERE order_id=?').bind(order.id).first(); }catch(e){}
   if(!existing){ try{ existing=await env.DB.prepare('SELECT id FROM results WHERE order_id=?').bind(order.id).first(); }catch(e){} }
@@ -489,10 +484,13 @@ function calcEngine(input, tier){
 // FREE = watch ad. PRO = ₦500. REGENERATE = ₦200. Standard/Basic removed.
 const HEFGE_PRODUCTS={
   prod_free:{id:'prod_free',slug:'free',name:'FREE',description:'Watch 1 ad to unlock your calibrated profile.',price_kobo:0,features:['All 6 settings','Watch 1 ad (60s)','Adjust = 1 ad each']},
-  prod_pro:{id:'prod_pro',slug:'pro',name:'PRO',description:'Full profile + DPI + HUD + 5 free adjusts. No ads.',price_kobo:50000,price_usd:'2.99',price_usd_cents:299,features:['All 6 settings + DPI + HUD','5 free adjusts','No ads']},
-  prod_regenerate:{id:'prod_regenerate',slug:'regenerate',name:'REGENERATE',description:'Fix old sensitivity that stopped working. Corrected from your current numbers.',price_kobo:20000,price_usd:'1.99',price_usd_cents:199,features:['Uses your old numbers','Fixes flying / body / shaking / slow','Saved in My Account']}
+  prod_pro:{id:'prod_pro',slug:'pro',name:'PRO',description:'Full sensitivity profile + DPI + HUD guide + 5 free adjusts. No ads. HUD code sold separately.',price_kobo:50000,price_usd:'1.00',price_usd_cents:100,features:['All 6 settings + DPI + HUD guide','5 free adjusts','No ads']},
+  prod_regenerate:{id:'prod_regenerate',slug:'regenerate',name:'REGENERATE',description:'Fix old sensitivity that stopped working. Corrected from your current numbers.',price_kobo:20000,price_usd:'0.59',price_usd_cents:59,features:['Uses your old numbers','Fixes flying / body / shaking / slow','Saved in My Account']}, prod_hud_2:{id:'prod_hud_2',slug:'hud-2-finger',name:'2 FINGER HUD CODE',description:'HEFGE 2-finger Free Fire HUD share code. Unlocks 2-finger only.',price_kobo:50000,price_usd:'1.00',price_usd_cents:100,category:'hud',finger:'2',features:['2-finger HUD code only','Copy after payment','Saved to your account']}, prod_hud_3:{id:'prod_hud_3',slug:'hud-3-finger',name:'3 FINGER HUD CODE',description:'HEFGE 3-finger Free Fire HUD share code. Unlocks 3-finger only.',price_kobo:50000,price_usd:'1.00',price_usd_cents:100,category:'hud',finger:'3',features:['3-finger HUD code only','Copy after payment','Saved to your account']}, prod_hud_4:{id:'prod_hud_4',slug:'hud-4-finger',name:'4 FINGER HUD CODE',description:'HEFGE 4-finger claw Free Fire HUD share code. Unlocks 4-finger only.',price_kobo:50000,price_usd:'1.00',price_usd_cents:100,category:'hud',finger:'4',features:['4-finger HUD code only','Copy after payment','Saved to your account']}
 };
 function productFor(id){ return HEFGE_PRODUCTS[String(id||'')]||null; }
+function hudFingerForProduct(id){ const p=productFor(id); return (p && p.category==='hud') ? String(p.finger) : ''; }
+function productReturnPath(productId){ const f=hudFingerForProduct(productId); if(f) return '/hud.html?finger='+f; if(productId==='prod_regenerate') return '/regenerate.html'; return '/account.html'; }
+function addQuery(path, qs){ return path+(path.includes('?')?'&':'?')+qs; }
 async function ensureProducts(env){
   // v19 FIX: orders.product_id REFERENCES products(id). Live D1 only had old
   // prod_basic/prod_pro/prod_elite, so REGENERATE order failed FOREIGN KEY.
@@ -501,8 +499,8 @@ async function ensureProducts(env){
   for(let i=0;i<rows.length;i++){
     const pr=rows[i];
     try{
-      await env.DB.prepare("INSERT INTO products (id, slug, name, description, price_kobo, currency, category, features_json, is_active, sort_order) VALUES (?,?,?,?,?,'NGN','sensitivity',?,1,?) ON CONFLICT(id) DO UPDATE SET slug=excluded.slug, name=excluded.name, description=excluded.description, price_kobo=excluded.price_kobo, features_json=excluded.features_json, is_active=1, sort_order=excluded.sort_order")
-        .bind(pr.id, pr.slug, pr.name, pr.description, pr.price_kobo, JSON.stringify(pr.features||[]), i+1).run();
+      await env.DB.prepare("INSERT INTO products (id, slug, name, description, price_kobo, currency, category, features_json, is_active, sort_order) VALUES (?,?,?,?,?,'NGN',?,?,1,?) ON CONFLICT(id) DO UPDATE SET slug=excluded.slug, name=excluded.name, description=excluded.description, price_kobo=excluded.price_kobo, category=excluded.category, features_json=excluded.features_json, is_active=1, sort_order=excluded.sort_order")
+        .bind(pr.id, pr.slug, pr.name, pr.description, pr.price_kobo, pr.category||'sensitivity', JSON.stringify(pr.features||[]), i+1).run();
     }catch(e1){
       try{
         await env.DB.prepare("INSERT INTO products (id, slug, name, description, price_kobo) VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET slug=excluded.slug, name=excluded.name, description=excluded.description, price_kobo=excluded.price_kobo")
@@ -539,6 +537,40 @@ function calcRegenerate(input){
     disclaimer:'Sensitivity improves control. It does not guarantee headshots.'};
 }
 
+
+const HEFGE_HUD_DEFAULTS=[
+  {finger:'2', title:'HEFGE 2-Finger Clean Drag', note:'Two thumbs. Clean screen, fast gloo, drag space above fire.'},
+  {finger:'3', title:'HEFGE 3-Finger Drag Control', note:'Left index fires, right thumb aims and drags.'},
+  {finger:'4', title:'HEFGE 4-Finger Claw Control', note:'Both index fingers on top corners, thumbs move and aim.'}
+];
+async function ensureHudTable(env){
+  if(!env.DB) return;
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS hud_codes (finger TEXT PRIMARY KEY, code TEXT, title TEXT, note TEXT, updated_at TEXT)').run();
+}
+async function getHudCodes(env, user, includeAllCodes){
+  const map={};
+  try{
+    await ensureHudTable(env);
+    const r=await env.DB.prepare('SELECT finger, code, title, note, updated_at FROM hud_codes').all();
+    for(const row of (r.results||[])) map[String(row.finger)]=row;
+  }catch(e){}
+  const paid=new Set();
+  if(user && env.DB){
+    try{
+      const r=await env.DB.prepare("SELECT product_id FROM orders WHERE user_id=? AND status='paid' AND product_id IN ('prod_hud_2','prod_hud_3','prod_hud_4')").bind(user.id).all();
+      for(const row of (r.results||[])){ const f=hudFingerForProduct(row.product_id); if(f) paid.add(f); }
+    }catch(e){}
+  }
+  return HEFGE_HUD_DEFAULTS.map(d=>{
+    const product=HEFGE_PRODUCTS['prod_hud_'+d.finger];
+    const rawCode=(map[d.finger]&&map[d.finger].code)||'';
+    const unlocked=paid.has(d.finger);
+    return {finger:d.finger, product_id:product.id, title:(map[d.finger]&&map[d.finger].title)||d.title, note:(map[d.finger]&&map[d.finger].note)||d.note,
+      price_kobo:product.price_kobo, price_naira:product.price_kobo/100, price_usd:product.price_usd,
+      available:!!rawCode, unlocked:unlocked, code:(includeAllCodes||unlocked)?rawCode:'',
+      updated_at:(map[d.finger]&&map[d.finger].updated_at)||null};
+  });
+}
 async function handleApi(request, env, url){
   const path=url.pathname; const method=request.method;
   let body={}; if(method==='POST'){ try{ body=await request.json(); }catch{ body={}; } }
@@ -659,6 +691,7 @@ async function handleApi(request, env, url){
     const order=await env.DB.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').bind(orderId, user.id).first();
     if(!order) return json({ok:false, error:'Order not found'}, 404);
     if(order.status!=='paid') return json({ok:false, error:'Order not paid yet - pay first to unlock'}, 400);
+    if(hudFingerForProduct(order.product_id)) return json({ok:false, error:'This is a HUD order. Copy your code on the HUD page.', redirect_url:productReturnPath(order.product_id)}, 400);
     let res=null;
     try{ res=await env.DB.prepare('SELECT * FROM generated_results WHERE order_id=?').bind(order.id).first(); }catch(e){}
     if(!res){ try{ res=await env.DB.prepare('SELECT * FROM results WHERE order_id=?').bind(order.id).first(); }catch(e){} }
@@ -682,9 +715,18 @@ async function handleApi(request, env, url){
     if(!user) return json({ok:false, error:'Sign in to checkout', debug_reason: reason}, 401);
     const product_id=body.product_id||'prod_pro';
     const product=productFor(product_id);
-    if(!product) return json({ok:false, error:'That package was removed. Choose FREE, PRO ₦500, or REGENERATE ₦200.'}, 400);
+    if(!product) return json({ok:false, error:'That package was removed. Choose FREE, PRO ₦500, REGENERATE ₦200, or HUD ₦500.'}, 400);
     if(product.id==='prod_free') return json({ok:false, error:'FREE needs no payment. Watch 1 ad on Customize to unlock.'}, 400);
     await ensureProducts(env); await ensurePaymentColumns(env);
+    if(product.category==='hud'){
+      const hud=(await getHudCodes(env, user, true)).find(h=>h.finger===String(product.finger));
+      if(!hud || !hud.available) return json({ok:false, error:product.name+' is not ready yet. HEFGE is setting the code. Do not pay yet.'}, 400);
+      if(hud.unlocked) return json({ok:true, already_unlocked:true, message:'You already paid for '+product.name+'. Copy it on the HUD page.', order:{id:null, product_name:product.name, product_id:product.id, price_kobo:product.price_kobo, price_naira:product.price_kobo/100, price_usd:product.price_usd, status:'paid'}});
+      try{
+        const pending=await env.DB.prepare("SELECT * FROM orders WHERE user_id=? AND product_id=? AND status='pending' ORDER BY created_at DESC LIMIT 1").bind(user.id, product.id).first();
+        if(pending) return json({ok:true, reused:true, order:{id:pending.id, product_name:product.name, product_id:product.id, price_kobo:product.price_kobo, price_naira:product.price_kobo/100, price_usd:product.price_usd, status:'pending'}});
+      }catch(e){}
+    }
     const orderId=genId('ord');
     await env.DB.prepare('INSERT INTO orders (id, user_id, customer_email, product_id, product_name_snapshot, price_kobo, status, device_input_json, created_at) VALUES (?,?,?,?,?,?,?,?,?)').bind(orderId, user.id, user.email, product.id, product.name, product.price_kobo, 'pending', JSON.stringify(body.device_input||{}), new Date().toISOString()).run();
     return json({ok:true, order:{id:orderId, product_name:product.name, product_id:product.id, price_kobo:product.price_kobo, price_naira: product.price_kobo/100, price_usd:product.price_usd||null, status:'pending'}});
@@ -719,7 +761,7 @@ async function handleApi(request, env, url){
     const {user}=await getCustomer(request, env, null);
     if(!user) return json({ok:false, error:'Sign in to pay'}, 401);
     if(!paypalConfigured(env)) return json({ok:false, error:'PayPal not configured on Worker. Add PAYPAL_CLIENT_ID + PAYPAL_SECRET, then redeploy.'}, 503);
-    return json({ok:true, client_id:env.PAYPAL_CLIENT_ID, env:paypalEnvName(env), currency:'USD', prices:{prod_pro:HEFGE_PRODUCTS.prod_pro.price_usd, prod_regenerate:HEFGE_PRODUCTS.prod_regenerate.price_usd}});
+    return json({ok:true, client_id:env.PAYPAL_CLIENT_ID, env:paypalEnvName(env), currency:'USD', prices:{prod_pro:HEFGE_PRODUCTS.prod_pro.price_usd, prod_regenerate:HEFGE_PRODUCTS.prod_regenerate.price_usd, prod_hud_2:HEFGE_PRODUCTS.prod_hud_2.price_usd, prod_hud_3:HEFGE_PRODUCTS.prod_hud_3.price_usd, prod_hud_4:HEFGE_PRODUCTS.prod_hud_4.price_usd}});
   }
   // --- PAYPAL CREATE ORDER (server sets price from product, browser cannot change it) ---
   if(path==='/api/payments/paypal/create' && method==='POST'){
@@ -732,7 +774,7 @@ async function handleApi(request, env, url){
     if(order.status==='paid') return json({ok:false, error:'This order is already paid. Open My Account.'}, 400);
     if(order.status==='cancelled') return json({ok:false, error:'This order was cancelled. Create a new order.'}, 400);
     const product=productFor(order.product_id);
-    if(!product || !product.price_usd) return json({ok:false, error:'PayPal is only for PRO $2.99 or REGENERATE $1.99.'}, 400);
+    if(!product || !product.price_usd) return json({ok:false, error:'PayPal is not available for this product.'}, 400);
     // Price guard: old pending orders must use today's server price.
     if(order.price_kobo!==product.price_kobo){
       try{ await env.DB.prepare('UPDATE orders SET product_name_snapshot=?, price_kobo=? WHERE id=?').bind(product.name, product.price_kobo, order.id).run(); }catch(e){}
@@ -743,8 +785,8 @@ async function handleApi(request, env, url){
     const landingPage=(ppMode==='card'||ppMode==='guest'||ppMode==='guest_checkout') ? 'GUEST_CHECKOUT' : 'LOGIN';
     const checkoutType=(body.checkout_type==='sdk') ? 'sdk' : 'redirect';
     const expCtx={brand_name:'HEFGE Sensitivity Lab', shipping_preference:'NO_SHIPPING', user_action:'PAY_NOW',
-      return_url:base+(product.id==='prod_regenerate'?'/regenerate.html':'/account.html')+'?paypal_return=1&order_id='+encodeURIComponent(order.id),
-      cancel_url:base+(product.id==='prod_regenerate'?'/regenerate.html':'/account.html')+'?paypal_cancel=1&order_id='+encodeURIComponent(order.id)};
+      return_url:base+addQuery(productReturnPath(product.id),'paypal_return=1&order_id='+encodeURIComponent(order.id)),
+      cancel_url:base+addQuery(productReturnPath(product.id),'paypal_cancel=1&order_id='+encodeURIComponent(order.id))};
     // SDK Buttons: buyer already chose PayPal (yellow) or Card (black) on HEFGE page.
     // Do NOT force landing_page there. Redirect fallback only: force LOGIN or GUEST_CHECKOUT.
     if(checkoutType!=='sdk') expCtx.landing_page=landingPage;
@@ -756,7 +798,7 @@ async function handleApi(request, env, url){
           reference_id:order.id,
           custom_id:order.id,
           invoice_id:order.id+'-'+Date.now(),
-          description:'HEFGE '+product.name+' Free Fire sensitivity profile',
+          description:'HEFGE '+product.name+(product.category==='hud'?' Free Fire HUD code':' Free Fire sensitivity profile'),
           amount:{currency_code:'USD', value:product.price_usd}
         }],
         payment_source:{paypal:{experience_context:expCtx}}
@@ -786,7 +828,7 @@ async function handleApi(request, env, url){
     if(order.paypal_order_id && order.paypal_order_id!==paypalOrderId) return json({ok:false, error:'PayPal order does not match this HEFGE order.'}, 400);
     if(order.status==='paid'){
       await ensurePaidResult(env, order);
-      return json({ok:true, already_paid:true, order_id:order.id, product_id:order.product_id, redirect_url:(order.product_id==='prod_regenerate'?'/regenerate.html':'/account.html')+'?payment=success&provider=paypal&order_id='+encodeURIComponent(order.id)});
+      return json({ok:true, already_paid:true, order_id:order.id, product_id:order.product_id, redirect_url:addQuery(productReturnPath(order.product_id),'payment=success&provider=paypal&order_id='+encodeURIComponent(order.id))});
     }
     let captured;
     try{
@@ -805,7 +847,7 @@ async function handleApi(request, env, url){
     if(!check.ok) return json({ok:false, pending:!!check.pending, error:check.error}, check.pending?202:400);
     order=await markOrderPaid(env, order, {provider:'paypal', currency:'USD', amount_cents:product.price_usd_cents, paypal_order_id:paypalOrderId, paypal_capture_id:check.capture.id});
     return json({ok:true, order_id:order.id, product_id:order.product_id, capture_id:check.capture.id,
-      redirect_url:(order.product_id==='prod_regenerate'?'/regenerate.html':'/account.html')+'?payment=success&provider=paypal&order_id='+encodeURIComponent(order.id)});
+      redirect_url:addQuery(productReturnPath(order.product_id),'payment=success&provider=paypal&order_id='+encodeURIComponent(order.id))});
   }
   // --- PAYMENTS CALLBACK (Paystack redirects here) ---
   if(path==='/api/payments/callback' && method==='GET'){
@@ -823,7 +865,7 @@ async function handleApi(request, env, url){
       }
     }
     const base=env.PUBLIC_URL||'https://freefiresensitivity.hefge.cloud';
-    return Response.redirect(base+(paidProduct==='prod_regenerate'?'/regenerate.html':'/account.html')+'?payment='+(verified?'success':'failed')+'&reference='+encodeURIComponent(reference)+(paidOrderId?'&order_id='+encodeURIComponent(paidOrderId):''), 302);
+    return Response.redirect(base+addQuery(productReturnPath(paidProduct),'payment='+(verified?'success':'failed')+'&reference='+encodeURIComponent(reference)+(paidOrderId?'&order_id='+encodeURIComponent(paidOrderId):'')), 302);
   }
   // --- PAYSTACK WEBHOOK ---
   if(path==='/api/payments/webhook/paystack' && method==='POST'){
@@ -923,12 +965,42 @@ async function handleApi(request, env, url){
     await env.DB.prepare('UPDATE users SET password_hash=?, password_salt=?, password_changed_at=? WHERE id=?').bind(nh, ns, changedAt, user.id).run();
     return json({ok:true, message:'Password reset for '+user.email+'. Old sessions are signed out.', email:user.email, password_changed_at:changedAt});
   }
+
+  // --- HUD CODES: paid per finger. Public API never sends a locked code. ---
+  if(path==='/api/hud' && method==='GET'){
+    const {user}=await getCustomer(request, env, null);
+    return json({ok:true, signed_in:!!user, huds:await getHudCodes(env, user, false)});
+  }
+  if(path==='/api/admin/hud' && method==='GET'){
+    const admin=await getAdmin(request, env);
+    if(!admin) return json({ok:false, error:'Admin sign in required'}, 401);
+    return json({ok:true, huds:await getHudCodes(env, null, true)});
+  }
+  if(path==='/api/admin/hud' && method==='POST'){
+    const admin=await getAdmin(request, env);
+    if(!admin) return json({ok:false, error:'Admin sign in required'}, 401);
+    if(!env.DB) return json({ok:false, error:'Database not connected'}, 500);
+    await ensureHudTable(env);
+    const list=Array.isArray(body.huds)?body.huds:[];
+    const now=new Date().toISOString();
+    for(const item of list){
+      const finger=String(item.finger||'');
+      const def=HEFGE_HUD_DEFAULTS.find(d=>d.finger===finger);
+      if(!def) return json({ok:false, error:'Invalid finger type: '+finger}, 400);
+      const code=String(item.code||'').trim();
+      if(code && !/^#FFHUD[A-Za-z0-9_-]{6,70}$/.test(code)) return json({ok:false, error:finger+'-finger code must start with #FFHUD and contain no spaces. Copy it directly from Free Fire.'}, 400);
+      const note=String(item.note||def.note).trim().slice(0,160);
+      await env.DB.prepare('INSERT INTO hud_codes (finger, code, title, note, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(finger) DO UPDATE SET code=excluded.code, title=excluded.title, note=excluded.note, updated_at=excluded.updated_at')
+        .bind(finger, code, def.title, note, now).run();
+    }
+    return json({ok:true, message:'HUD codes saved. Customers who pay for that finger can copy now.', huds:await getHudCodes(env, null, true)});
+  }
   if(path==='/api/admin/config/payment' && method==='GET'){
     const admin=await getAdmin(request, env);
     if(!admin) return json({ok:false, error:'Admin sign in required'}, 401);
     const pub=getPaystackPublic(env);
     const masked=pub? pub.slice(0,7)+'...'+pub.slice(-4) : 'not set';
-    return json({ok:true, config:{mode: env.PAYSTACK_MODE||'live', configured: !!(env.PAYSTACK_LIVE_SECRET_KEY||env.PAYSTACK_SECRET_KEY), public_key_masked: masked, callback_url:'https://freefiresensitivity.hefge.cloud/api/payments/callback', webhook_url:'https://freefiresensitivity.hefge.cloud/api/payments/webhook/paystack', note:'Secrets never shown.', paypal:{configured:paypalConfigured(env), env:paypalEnvName(env), client_id_set:!!env.PAYPAL_CLIENT_ID, secret_set:!!env.PAYPAL_SECRET, prices:{prod_pro:HEFGE_PRODUCTS.prod_pro.price_usd, prod_regenerate:HEFGE_PRODUCTS.prod_regenerate.price_usd}}}});
+    return json({ok:true, config:{mode: env.PAYSTACK_MODE||'live', configured: !!(env.PAYSTACK_LIVE_SECRET_KEY||env.PAYSTACK_SECRET_KEY), public_key_masked: masked, callback_url:'https://freefiresensitivity.hefge.cloud/api/payments/callback', webhook_url:'https://freefiresensitivity.hefge.cloud/api/payments/webhook/paystack', note:'Secrets never shown.', paypal:{configured:paypalConfigured(env), env:paypalEnvName(env), client_id_set:!!env.PAYPAL_CLIENT_ID, secret_set:!!env.PAYPAL_SECRET, prices:{prod_pro:HEFGE_PRODUCTS.prod_pro.price_usd, prod_regenerate:HEFGE_PRODUCTS.prod_regenerate.price_usd, prod_hud_2:HEFGE_PRODUCTS.prod_hud_2.price_usd, prod_hud_3:HEFGE_PRODUCTS.prod_hud_3.price_usd, prod_hud_4:HEFGE_PRODUCTS.prod_hud_4.price_usd}}}});
   }
 
 
@@ -946,7 +1018,7 @@ async function handleApi(request, env, url){
   // --- PAYSTACK STATUS (public, no secret revealed) ---
   if(path==='/api/payments/status' && method==='GET'){
     const secret=getPaystackSecret(env);
-    return json({ok:true, configured: !!secret, paystack_configured: !!secret, mode: env.PAYSTACK_MODE||'live', public_key_set: !!getPaystackPublic(env), paypal_configured: paypalConfigured(env), paypal_env: paypalEnvName(env), paypal_prices:{prod_pro:HEFGE_PRODUCTS.prod_pro.price_usd, prod_regenerate:HEFGE_PRODUCTS.prod_regenerate.price_usd}});
+    return json({ok:true, configured: !!secret, paystack_configured: !!secret, mode: env.PAYSTACK_MODE||'live', public_key_set: !!getPaystackPublic(env), paypal_configured: paypalConfigured(env), paypal_env: paypalEnvName(env), paypal_prices:{prod_pro:HEFGE_PRODUCTS.prod_pro.price_usd, prod_regenerate:HEFGE_PRODUCTS.prod_regenerate.price_usd, prod_hud_2:HEFGE_PRODUCTS.prod_hud_2.price_usd, prod_hud_3:HEFGE_PRODUCTS.prod_hud_3.price_usd, prod_hud_4:HEFGE_PRODUCTS.prod_hud_4.price_usd}});
   }
   // --- OWNER RESET (no old password needed, uses ADMIN_SETUP_TOKEN) ---
   // POST /api/auth/reset-password  {setup_token, email, new_password}
