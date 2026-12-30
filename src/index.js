@@ -1,10 +1,16 @@
-// HEFGE Sensitivity Lab - Worker v31 ADSENSE APPROVAL FIX + PAYSTACK
+// HEFGE Sensitivity Lab - Worker v32 ADMIN USER PROFILES + PASSWORD RESET + PAYSTACK
 // FIX: login and /api/orders now use ONE token format. Old tokens with id / user_id / sub all accepted.
 // Exp accepted in seconds OR milliseconds. No D1 wipe. No auto-migrate.
 const HEFGE_APP_VERSION='1.2.0'; const HEFGE_APP_BUILD=12; const HEFGE_MIN_VERSION='1.0.0'; const HEFGE_APK_URL='https://github.com/emmanueleric103-dotcom/freefiresensi/releases/latest/download/hefge-debug.apk'; const HEFGE_CHANGELOG=['Real native scan - now reads your real phone model, screen inches, RAM, refresh rate','Permission sheet before scan - you approve before we read your phone','Compound engine v5 - per-user, per-phone sensitivity, never the same','Pro > Standard > Free - Pro gets full hardware + drag + fine tuning','Download page + outdated warning in app','REGENERATE ₦200 - fix old sensitivity that stopped working','PRO is ₦500 only - Standard removed','PayPal international checkout - PRO $2.99 / REGENERATE $1.99'];
-const HEFGE_ROBOTS_TXT = "User-agent: *\nAllow: /\nAllow: /api/app/version\nDisallow: /api/\n\nSitemap: https://freefiresensitivity.hefge.cloud/sitemap.xml\n";
-const HEFGE_SITEMAP_XML = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url><loc>https://freefiresensitivity.hefge.cloud/</loc><lastmod>2026-12-26</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/customize</loc><lastmod>2026-12-26</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/packages</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/regenerate</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-calculator</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/best-free-fire-sensitivity-android</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-headshot-settings</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-4gb-ram-headshot</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-infinix-hot</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-guide</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/download</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/faq</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/about</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/privacy</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/terms</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/contact</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>\n</urlset>\n";
-const HEFGE_ADS_TXT = "google.com, pub-6373216794790278, DIRECT, f08c47fec0942fa0\n";
+const HEFGE_ROBOTS_TXT = `User-agent: *
+Allow: /
+Allow: /api/app/version
+Disallow: /api/
+
+Sitemap: https://freefiresensitivity.hefge.cloud/sitemap.xml
+`;
+const HEFGE_SITEMAP_XML = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>https://freefiresensitivity.hefge.cloud/</loc><lastmod>2026-12-26</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/customize</loc><lastmod>2026-12-26</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/packages</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/regenerate</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-calculator</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/best-free-fire-sensitivity-android</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-headshot-settings</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-4gb-ram-headshot</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-infinix-hot</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/free-fire-sensitivity-guide</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.9</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/download</loc><lastmod>2026-12-26</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/faq</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/about</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/privacy</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/terms</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>\n  <url><loc>https://freefiresensitivity.hefge.cloud/contact</loc><lastmod>2026-12-26</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>\n</urlset>\n`;
+const HEFGE_ADS_TXT = `google.com, pub-6373216794790278, DIRECT, f08c47fec0942fa0\n`;
 function contentTypeFor(p){ if(p.endsWith('.html')) return 'text/html; charset=utf-8'; if(p.endsWith('.js')) return 'application/javascript; charset=utf-8'; if(p.endsWith('.css')) return 'text/css; charset=utf-8'; if(p.endsWith('.xml')) return 'application/xml; charset=utf-8'; if(p.endsWith('.txt')) return 'text/plain; charset=utf-8'; if(p.endsWith('.json')) return 'application/json; charset=utf-8'; if(p.endsWith('.svg')) return 'image/svg+xml'; return 'application/octet-stream'; }
 function cleanToFile(path){ const map={'/':'index.html','/login':'login.html','/register':'register.html','/customize':'customize.html','/packages':'packages.html','/account':'account.html','/admin':'admin.html','/faq':'faq.html','/privacy':'privacy.html','/terms':'terms.html','/about':'about.html','/contact':'contact.html','/free-fire-sensitivity-calculator':'free-fire-sensitivity-calculator.html','/best-free-fire-sensitivity-android':'best-free-fire-sensitivity-android.html','/free-fire-headshot-settings':'free-fire-headshot-settings.html','/free-fire-sensitivity-guide':'free-fire-sensitivity-guide.html','/adjust':'adjust.html','/regenerate':'regenerate.html','/download':'download.html','/app':'download.html'}; if(map[path]) return map[path]; if(path.startsWith('/')) return path.slice(1); return path; }
 
@@ -298,8 +304,10 @@ async function getCustomer(request, env, bodyToken){
   if(!payload) return {user:null, payload:null, reason:'invalid-or-expired'};
   const uid=uidFromPayload(payload);
   if(!uid) return {user:null, payload, reason:'no-user-id-in-token'};
-  const user=await env.DB.prepare('SELECT id, email, display_name, created_at FROM users WHERE id=?').bind(uid).first();
+  await ensureUserSeen(env);
+  const user=await env.DB.prepare('SELECT id, email, display_name, created_at, last_seen_at, password_changed_at FROM users WHERE id=?').bind(uid).first();
   if(!user) return {user:null, payload, reason:'user-not-in-db'};
+  if(user.password_changed_at && payload.iat && Number(payload.iat) < Math.floor(Date.parse(user.password_changed_at)/1000)) return {user:null, payload, reason:'password-changed'};
   return {user, payload, reason:'ok'};
 }
 async function getAdmin(request, env){
@@ -478,9 +486,9 @@ function calcEngine(input, tier){
 }
 
 // ===== v17: ONE PRICE LIST. Server decides price, never D1, never browser. =====
-// FREE = instant. PRO = ₦500. REGENERATE = ₦200. Standard/Basic removed.
+// FREE = watch ad. PRO = ₦500. REGENERATE = ₦200. Standard/Basic removed.
 const HEFGE_PRODUCTS={
-  prod_free:{id:'prod_free',slug:'free',name:'FREE',description:'Free instant unlock for your calibrated profile.',price_kobo:0,features:['All 6 settings','Free instant','Free adjust included']},
+  prod_free:{id:'prod_free',slug:'free',name:'FREE',description:'Watch 1 ad to unlock your calibrated profile.',price_kobo:0,features:['All 6 settings','Watch 1 ad (60s)','Adjust = 1 ad each']},
   prod_pro:{id:'prod_pro',slug:'pro',name:'PRO',description:'Full profile + DPI + HUD + 5 free adjusts. No ads.',price_kobo:50000,price_usd:'2.99',price_usd_cents:299,features:['All 6 settings + DPI + HUD','5 free adjusts','No ads']},
   prod_regenerate:{id:'prod_regenerate',slug:'regenerate',name:'REGENERATE',description:'Fix old sensitivity that stopped working. Corrected from your current numbers.',price_kobo:20000,price_usd:'1.99',price_usd_cents:199,features:['Uses your old numbers','Fixes flying / body / shaking / slow','Saved in My Account']}
 };
@@ -504,7 +512,8 @@ async function ensureProducts(env){
   }
 }
 
-async function ensureUserSeen(env){ try{ await env.DB.prepare('ALTER TABLE users ADD COLUMN last_seen_at TEXT').run(); }catch(e){} }
+let hefgeUserColumnsReady=false;
+async function ensureUserSeen(env){ if(hefgeUserColumnsReady) return; try{ await env.DB.prepare('ALTER TABLE users ADD COLUMN last_seen_at TEXT').run(); }catch(e){} try{ await env.DB.prepare('ALTER TABLE users ADD COLUMN password_changed_at TEXT').run(); }catch(e){} hefgeUserColumnsReady=true; }
 async function touchUser(env,userId){ if(!userId) return; await ensureUserSeen(env); try{ await env.DB.prepare('UPDATE users SET last_seen_at=? WHERE id=?').bind(new Date().toISOString(),userId).run(); }catch(e){} }
 // REGENERATE ENGINE: correct the user's OWN old numbers. Same deltas as Adjust Tool, scaled by severity.
 function calcRegenerate(input){
@@ -619,7 +628,7 @@ async function handleApi(request, env, url){
     const okPass=await verifyPassword(password, user.password_hash, user.password_salt);
     if(!okPass) return json({ok:false, error:'Wrong password.'}, 401);
     // Migrate old hash to new format so next login is fast and consistent
-    try{ const {hash:nh, salt:ns}=await hashPassword(password); await env.DB.prepare('UPDATE users SET password_hash=?, password_salt=? WHERE id=?').bind(nh, ns, user.id).run(); }catch{}
+    try{ const {hash:nh, salt:ns}=await hashPassword(password); await ensureUserSeen(env); await env.DB.prepare('UPDATE users SET password_hash=?, password_salt=?, password_changed_at=? WHERE id=?').bind(nh, ns, new Date().toISOString(), user.id).run(); }catch{}
     await touchUser(env,user.id); const token=await signJWT({user_id:user.id, id:user.id, sub:user.id, email:user.email, role:'customer'}, env.JWT_SECRET);
     return json({ok:true, token, user:{id:user.id, email:user.email, display_name:user.display_name}});
   }
@@ -674,7 +683,7 @@ async function handleApi(request, env, url){
     const product_id=body.product_id||'prod_pro';
     const product=productFor(product_id);
     if(!product) return json({ok:false, error:'That package was removed. Choose FREE, PRO ₦500, or REGENERATE ₦200.'}, 400);
-    if(product.id==='prod_free') return json({ok:false, error:'FREE needs no payment. Use free instant unlock on Customize.'}, 400);
+    if(product.id==='prod_free') return json({ok:false, error:'FREE needs no payment. Watch 1 ad on Customize to unlock.'}, 400);
     await ensureProducts(env); await ensurePaymentColumns(env);
     const orderId=genId('ord');
     await env.DB.prepare('INSERT INTO orders (id, user_id, customer_email, product_id, product_name_snapshot, price_kobo, status, device_input_json, created_at) VALUES (?,?,?,?,?,?,?,?,?)').bind(orderId, user.id, user.email, product.id, product.name, product.price_kobo, 'pending', JSON.stringify(body.device_input||{}), new Date().toISOString()).run();
@@ -868,8 +877,51 @@ async function handleApi(request, env, url){
     const recent=await env.DB.prepare('SELECT o.*, u.email as customer_email FROM orders o LEFT JOIN users u ON u.id=o.user_id ORDER BY o.created_at DESC LIMIT 10').all();
     await ensureUserSeen(env);
     let usersList=[];
-    try{ const ur=await env.DB.prepare("SELECT u.id,u.email,u.display_name,u.created_at,u.last_seen_at,COUNT(o.id) AS orders_count,SUM(CASE WHEN o.status='paid' THEN 1 ELSE 0 END) AS paid_count,MAX(o.created_at) AS last_order_at FROM users u LEFT JOIN orders o ON o.user_id=u.id GROUP BY u.id ORDER BY COALESCE(u.last_seen_at,u.created_at) DESC LIMIT 100").all(); usersList=ur.results||[]; }catch(e){}
+    try{ const ur=await env.DB.prepare("SELECT u.id,u.email,u.display_name,u.created_at,u.last_seen_at,COUNT(o.id) AS orders_count,SUM(CASE WHEN o.status='paid' THEN 1 ELSE 0 END) AS paid_count,SUM(CASE WHEN o.status='pending' THEN 1 ELSE 0 END) AS pending_count,SUM(CASE WHEN o.status='paid' AND COALESCE(o.payment_provider,'paystack')<>'paypal' THEN o.price_kobo ELSE 0 END) AS total_spent_kobo,SUM(CASE WHEN o.status='paid' AND o.payment_provider='paypal' THEN COALESCE(o.payment_amount_cents,0) ELSE 0 END) AS paypal_spent_cents,MAX(o.created_at) AS last_order_at FROM users u LEFT JOIN orders o ON o.user_id=u.id GROUP BY u.id ORDER BY COALESCE(u.last_seen_at,u.created_at) DESC LIMIT 100").all(); usersList=ur.results||[]; }catch(e){}
     return json({ok:true, overview:{total_revenue_kobo: rev.total||0, today_revenue_kobo: today.total||0, total_customers: cust.c||0, recent_orders: recent.results, users: usersList, paystack_mode: env.PAYSTACK_MODE||'live', paystack_configured: !!getPaystackSecret(env), paypal_revenue_cents: revUsd.total||0, paypal_env: paypalEnvName(env), paypal_configured: paypalConfigured(env)}});
+  }
+
+  // --- ADMIN: ONE USER PROFILE (click a user in admin) ---
+  if(path.startsWith('/api/admin/users/') && method==='GET'){
+    const admin=await getAdmin(request, env);
+    if(!admin) return json({ok:false, error:'Admin sign in required'}, 401);
+    await ensurePaymentColumns(env); await ensureUserSeen(env);
+    const userId=decodeURIComponent(path.split('/')[4]||'');
+    const user=await env.DB.prepare('SELECT id, email, display_name, created_at, last_seen_at, password_changed_at FROM users WHERE id=?').bind(userId).first();
+    if(!user) return json({ok:false, error:'User not found'}, 404);
+    const ord=await env.DB.prepare('SELECT * FROM orders WHERE user_id=? ORDER BY created_at DESC LIMIT 100').bind(userId).all();
+    const orders=(ord.results||[]).map(o=>{ let device={}; try{ device=o.device_input_json?JSON.parse(o.device_input_json):{}; }catch(e){} const clean={...o, device_input:device}; delete clean.device_input_json; return clean; });
+    let allResults=[];
+    try{ const r1=await env.DB.prepare('SELECT * FROM generated_results WHERE user_id=? ORDER BY created_at DESC').bind(userId).all(); allResults=allResults.concat(r1.results||[]); }catch(e){}
+    try{ const r2=await env.DB.prepare('SELECT * FROM results WHERE user_id=? ORDER BY created_at DESC').bind(userId).all(); allResults=allResults.concat(r2.results||[]); }catch(e){}
+    const seen=new Set(); const results=[];
+    for(const r of allResults){ if(seen.has(r.order_id)) continue; seen.add(r.order_id); let settings={}; try{ settings=typeof r.settings_json==='string'?JSON.parse(r.settings_json):(r.settings_json||{}); }catch(e){} results.push({id:r.id, order_id:r.order_id, profile_name:r.profile_name, settings, engine_version:r.engine_version, created_at:r.created_at}); }
+    const summary={
+      orders_count: orders.length,
+      paid_count: orders.filter(o=>o.status==='paid').length,
+      pending_count: orders.filter(o=>o.status==='pending').length,
+      cancelled_count: orders.filter(o=>o.status==='cancelled').length,
+      total_spent_kobo: orders.filter(o=>o.status==='paid' && o.payment_provider!=='paypal').reduce((a,o)=>a+(Number(o.price_kobo)||0),0),
+      paypal_spent_cents: orders.filter(o=>o.status==='paid' && o.payment_provider==='paypal').reduce((a,o)=>a+(Number(o.payment_amount_cents)||0),0),
+      last_order_at: orders.length?orders[0].created_at:null,
+      results_count: results.length
+    };
+    return json({ok:true, user, summary, orders, results});
+  }
+  // --- ADMIN: RESET A CUSTOMER PASSWORD (forgotten password support) ---
+  if(path.startsWith('/api/admin/users/') && path.endsWith('/reset-password') && method==='POST'){
+    const admin=await getAdmin(request, env);
+    if(!admin) return json({ok:false, error:'Admin sign in required'}, 401);
+    await ensureUserSeen(env);
+    const userId=decodeURIComponent(path.split('/')[4]||'');
+    const np=String(body.new_password||'');
+    if(np.length<8) return json({ok:false, error:'New password must be at least 8 characters'}, 400);
+    const user=await env.DB.prepare('SELECT id, email FROM users WHERE id=?').bind(userId).first();
+    if(!user) return json({ok:false, error:'User not found'}, 404);
+    const {hash:nh, salt:ns}=await hashPassword(np);
+    const changedAt=new Date().toISOString();
+    await env.DB.prepare('UPDATE users SET password_hash=?, password_salt=?, password_changed_at=? WHERE id=?').bind(nh, ns, changedAt, user.id).run();
+    return json({ok:true, message:'Password reset for '+user.email+'. Old sessions are signed out.', email:user.email, password_changed_at:changedAt});
   }
   if(path==='/api/admin/config/payment' && method==='GET'){
     const admin=await getAdmin(request, env);

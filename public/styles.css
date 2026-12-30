@@ -208,3 +208,42 @@ body{padding-bottom:72px}
 @keyframes bootPanelGlitch{0%{transform:translate(0)}33%{transform:translate(-4px,1px)}66%{transform:translate(4px,-1px)}100%{transform:translate(0)}}
 @media(max-width:480px){.hefge-boot-v28{padding:12px}.boot-panel{padding:18px 14px 13px}.hefge-boot-v28 .loader-top{font-size:9.5px;letter-spacing:.12em}.boot-terminal{font-size:11.5px;height:122px}.boot-core{padding:26px 4px 20px}.boot-ring-1{width:220px;height:220px;margin:-110px 0 0 -110px}.boot-ring-2{width:168px;height:168px;margin:-84px 0 0 -84px}}
 @media(prefers-reduced-motion:reduce){.hefge-boot-v28{animation:bootFailsafe .2s ease 1s forwards}.boot-beam,.boot-ring,.boot-glitch:before,.boot-glitch:after,.hefge-boot-v28 .loader-logo,.hefge-boot-v28 .loader-fill,.boot-cursor{animation:none!important}#bootMatrix{display:none}}
+
+
+/* ===== v32 ADMIN REDESIGN: clickable user profiles + password reset ===== */
+.admin-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:14px 0 18px}
+.admin-head h1{font-size:34px;margin:4px 0}
+.admin-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:6px 0 10px}
+.admin-stat{background:linear-gradient(180deg,#0C1426,#080E1C);border:1px solid var(--line);padding:16px;min-width:0}
+.admin-stat label{margin:0}.admin-stat b{display:block;font-family:ui-monospace,monospace;font-size:27px;margin:5px 0 2px;overflow-wrap:anywhere}.admin-stat small{color:var(--muted)}
+.admin-section-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.admin-search{width:100%;margin:8px 0 10px}
+.admin-filters{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px}
+.admin-filters button{flex:0 0 auto;background:#0A1120;color:var(--muted);border:1px solid var(--line);padding:9px 13px;font-weight:800;letter-spacing:.06em;cursor:pointer}
+.admin-filters button.active{background:var(--green);color:#02120A;border-color:var(--green)}
+.admin-user-card,.admin-order-card{width:100%;display:flex;align-items:center;gap:13px;text-align:left;background:linear-gradient(180deg,#0C1426,#080E1C);color:#fff;border:1px solid var(--line);padding:15px;margin-bottom:10px;cursor:pointer;font:inherit}
+.admin-user-card:active,.admin-order-card:active{border-color:var(--green);transform:scale(.995)}
+.admin-avatar{flex:0 0 48px;width:48px;height:48px;display:grid;place-items:center;background:rgba(0,255,136,.12);border:1px solid var(--green);color:var(--green);font-size:22px;font-weight:900}
+.admin-avatar.big{flex-basis:64px;width:64px;height:64px;font-size:30px}
+.admin-user-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.admin-user-main b,.admin-order-card b{overflow-wrap:anywhere}
+.admin-user-main small,.admin-order-card small,.admin-user-side small{color:var(--muted);overflow-wrap:anywhere}
+.admin-user-side{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:5px;text-align:right;flex:0 0 auto}
+.admin-view{color:var(--green);font-size:11px;letter-spacing:.08em}
+.admin-profile-head{display:flex;gap:16px;align-items:center;margin:20px 0 14px}
+.admin-profile-head h1{font-size:32px;margin:3px 0;overflow-wrap:anywhere}.admin-profile-head p{margin:3px 0;overflow-wrap:anywhere}
+.admin-actions{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
+.admin-profile-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:14px 0}
+.admin-info{background:#0A1120;border:1px solid var(--line);padding:14px;min-width:0}.admin-info.wide{grid-column:1/-1}
+.admin-info label{margin:0}.admin-info b{display:block;font-size:19px;margin-top:5px;overflow-wrap:anywhere}
+.admin-mono{font-family:ui-monospace,monospace;font-size:12px!important;overflow-wrap:anywhere}
+.admin-reset-panel{margin:18px 0}.admin-reset-panel h2{margin:4px 0 8px}
+.admin-order-detail{background:linear-gradient(180deg,#0C1426,#080E1C);border:1px solid var(--line);padding:16px;margin-bottom:12px}
+.admin-order-top{display:flex;justify-content:space-between;gap:12px}
+.admin-setting-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.admin-setting-grid div{background:#050B16;border:1px solid var(--line);padding:11px;text-align:center}
+.admin-setting-grid label{margin:0;font-size:10px}.admin-setting-grid b{display:block;color:var(--green);font-family:ui-monospace,monospace;font-size:23px;margin-top:3px}
+.admin-details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.admin-details summary{color:var(--cyan);cursor:pointer;font-weight:700}
+.admin-details pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#050B16;border:1px solid var(--line);padding:12px;font-size:11px;max-height:320px;overflow:auto}
+@media(min-width:760px){.admin-stats{grid-template-columns:repeat(4,1fr)}.admin-profile-grid{grid-template-columns:repeat(4,1fr)}.admin-info.wide{grid-column:span 2}}
+@media(max-width:520px){.admin-head h1{font-size:29px}.admin-user-card{align-items:flex-start}.admin-user-side{max-width:112px}.admin-profile-head{align-items:flex-start}.admin-profile-head h1{font-size:27px}}

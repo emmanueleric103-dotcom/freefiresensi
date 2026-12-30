@@ -256,7 +256,7 @@ function esc(s){return String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&l
 async function api(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=getToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON - API not reachable'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error - could not reach HEFGE server. Check internet.'}}; } }
 async function apiAdmin(path, opts={}){ const h={ 'Content-Type':'application/json', ...(opts.headers||{}) }; const t=adminToken(); if(t) h.Authorization='Bearer '+t; try{ const r=await fetch(hefgeApiUrl(path),{...opts, headers:h}); return {status:r.status, data: await r.json().catch(()=>({ok:false, error:'Server returned non-JSON'}))}; }catch(e){ return {status:0, data:{ok:false, error:'Network error'}}; } }
 
-// ===== v31 ADSENSE APPROVAL FIX (PayPal Buttons: yellow PayPal + black Debit or Credit Card): Paystack Nigeria / PayPal International =====
+// ===== v32 ADMIN USER PROFILES + PASSWORD RESET (PayPal Buttons: yellow PayPal + black Debit or Credit Card): Paystack Nigeria / PayPal International =====
 const HEFGE_PAYPAL_PRICES={prod_pro:'2.99', prod_regenerate:'1.99'};
 function hefgeOrderUsd(order){ return (order && (order.price_usd || HEFGE_PAYPAL_PRICES[order.product_id])) || ''; }
 async function hefgeStartPaystack(orderId, statusEl){
@@ -460,7 +460,7 @@ async function loadPacks(){
   const el=document.getElementById('packs'); if(!el) return;
   // v17: FREE / PRO ₦500 / REGENERATE ₦200. Prices fixed here + enforced on server.
   const cards=[
-    {name:'FREE',badge:'FREE INSTANT',price:'N0',unit:'/ PROFILE',desc:'Calibrated to your phone. Free instant unlock all 6 numbers.',feats:['General, Red Dot, 2X, 4X, Sniper, Free Look','DPI + fire button guide','Adjust later is free'],href:'/customize.html?product=free',cta:'GET FREE',featured:false,foot:'NO PAYMENT'},
+    {name:'FREE',badge:'WATCH 1 AD',price:'N0',unit:'/ PROFILE',desc:'Calibrated to your phone. Free instant unlock all 6 numbers.',feats:['General, Red Dot, 2X, 4X, Sniper, Free Look','DPI + fire button guide','Adjust later = 1 ad each'],href:'/customize.html?product=free',cta:'GET FREE',featured:false,foot:'NO PAYMENT'},
     {name:'PRO',badge:'MOST POPULAR',price:'N500 / $2.99',unit:'/ PROFILE',desc:'Full profile, no ads. If it feels wrong, adjust it 5 times free.',feats:['Everything in Free, fully tuned','DPI + HUD + gyro tuning','5 FREE adjusts, no ads'],href:'/customize.html?product=prod_pro',cta:'CHOOSE PRO',featured:true,foot:'₦500 PAYSTACK · $2.99 PAYPAL'},
     {name:'REGENERATE',badge:'OLD SETTINGS?',price:'N200 / $1.99',unit:'/ FIX',desc:'Your old sensitivity stopped working? Type it in, pick the problem, we correct it.',feats:['Uses YOUR old numbers','Fixes flying / body / shaking / slow','Saved in My Account'],href:'/regenerate.html',cta:'REGENERATE MINE',featured:false,foot:'₦200 PAYSTACK · $1.99 PAYPAL'}
   ];
@@ -661,8 +661,8 @@ const scanBtn=document.getElementById('scanBtn'); if(scanBtn) scanBtn.onclick=ru
   (function(){
     const el=document.getElementById('prodSummary'); if(!el) return;
     const name=isPro?'PRO':'FREE'; const price=isPro?500:0;
-    const desc=isPro?'Full profile + DPI + HUD + gyro tuning + 5 free adjusts. No ads.':'Free instant unlock. Adjust later is free.';
-    el.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><span class="badge">SELECTED PACKAGE</span><h3 style="margin:8px 0 4px">${name}</h3><p class="muted" style="margin:0">${desc}</p><p class="muted small" style="margin:6px 0 0">Old sensitivity not working? <a href="/regenerate.html" style="color:var(--cyan)">Regenerate it for N200 &rarr;</a></p></div><div style="text-align:right"><div class="price">N${price.toLocaleString()}</div><p class="muted small" style="margin:0">${isPro?'₦500 PAYSTACK · $2.99 PAYPAL':'FREE INSTANT'}</p></div></div>`;
+    const desc=isPro?'Full profile + DPI + HUD + gyro tuning + 5 free adjusts. No ads.':'Free instant unlock. Adjust later = 1 ad each.';
+    el.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><span class="badge">SELECTED PACKAGE</span><h3 style="margin:8px 0 4px">${name}</h3><p class="muted" style="margin:0">${desc}</p><p class="muted small" style="margin:6px 0 0">Old sensitivity not working? <a href="/regenerate.html" style="color:var(--cyan)">Regenerate it for N200 &rarr;</a></p></div><div style="text-align:right"><div class="price">N${price.toLocaleString()}</div><p class="muted small" style="margin:0">${isPro?'₦500 PAYSTACK · $2.99 PAYPAL':'WATCH 1 AD'}</p></div></div>`;
   })();
   function collect(){
     const p=selectedPhone;
@@ -713,7 +713,7 @@ const scanBtn=document.getElementById('scanBtn'); if(scanBtn) scanBtn.onclick=ru
     window._hefgeFreeRows = rows;
     const blurred = rows.map(r=>`<div class="free-row" style="display:flex;justify-content:space-between;padding:11px 2px;border-bottom:1px solid var(--line);opacity:.45;filter:blur(5px);user-select:none"><span><b>${r[0]}</b></span><span>...</span></div>`).join('');
     const breakdown = `<div class="panel" style="margin-top:12px;background:#04070F;border-color:#00FF88"><h3 style="margin:0">HOW WE CALCULATED - NO FAKE</h3><p class="muted small">Every number below is from your real scan + your confirm + your drag test. Nothing invented.</p><div style="margin-top:10px;display:grid;gap:6px"><div>• <b>Base Anchor:</b> 182 -10 (HEFGE Anchor v4)</div><div>• <b>Refresh (measured):</b> ${rs.refresh_raw? rs.refresh_raw.join(', ')+' fps - using '+rs.refresh_measured+' Hz (median - we do NOT round 88 to 90)' : 'Not scanned yet'}</div><div>• <b>GPU (WebGL, real):</b> ${gpuClean}</div><div>• <b>RAM bucket (real):</b> ${rs.ram_gb? rs.ram_gb+' GB' : 'Hidden by browser'} • <b>CPU:</b> ${rs.cpu_cores? rs.cpu_cores+' cores' : 'Unknown'}</div><div>• <b>Screen pixels (browser CSS, not inches):</b> ${rs.css_w? rs.css_w+' x '+rs.css_h+' px, DPR '+rs.dpr : 'Not scanned'}</div><div>• <b>Your model (you typed):</b> ${modelVal}</div><div>• <b>Your screen (you confirmed):</b> ${window.hefgeConfirmedScreenLabel||'Normal (~6.6")'} - estimated ${window.hefgeConfirmedScreen||6.6} inch from your pick, not measured by browser</div><div>• <b>Your drag test:</b> ${dt? 'Avg '+dt.avgTime+'ms, Speed '+dt.avgSpeed+' px/s, Control '+dt.control : 'Skipped - used Balanced (500ms default)'}</div><div>• <b>Grip:</b> ${document.getElementById('grip')?.value||'claw4'} • <b>Style:</b> ${document.getElementById('style')?.value||'balanced'}</div></div>${(freeR.explanations&&freeR.explanations.length)? `<div style="margin-top:12px"><b>ENGINE SAID:</b><ul style="margin:6px 0 0;padding-left:18px" class="muted small">${freeR.explanations.map(e=>`<li>${e}</li>`).join('')}</ul></div>` : ''}<p class="muted small" style="margin-top:10px">If any input above is wrong, fix it and tap GENERATE again - numbers will change because they come from inputs, not a fixed fake table.</p></div>`;
-    return `<div class="panel" style="border-color:#00C2FF"><div><span class="badge">FREE - CONFIRM FREE UNLOCK</span><h3 style="margin:8px 0 2px">FREE (60s)</h3><p class="muted small" style="margin:0">All 6 numbers are blurred until you tap unlock. Free profile, no payment and no fake timer.</p></div><div id="freeRows" style="margin-top:12px;display:grid;gap:0">${blurred}</div><div id="freeAdBox" style="margin-top:14px;border:1px dashed #334155;padding:12px;text-align:center;background:#04070F"><p class="muted small" style="margin:0">Free profile. Ads may appear on public pages after AdSense approval.</p><p id="freeAdTimer" class="muted small" style="margin:8px 0 0">Tap unlock to show your free settings.</p></div><button class="btn full" id="freeWatchBtn" style="margin-top:12px" onclick="window.hefgeWatchAdForFree()">UNLOCK FREE SETTINGS</button><button class="btn btn-outline" id="dlFreeBtn" style="display:none;margin-top:10px">DOWNLOAD FREE SETTINGS (.txt)</button><p class="muted small" style="margin-top:8px">Tap unlock and all 6 Free numbers unblur + Download appears.</p></div><div class="panel" style="margin-top:12px"><div><span class="badge">PRO - ₦500 / $2.99 - LOCKED</span><h3 style="margin:8px 0 2px">PRO - ₦500 / $2.99</h3><p class="muted small" style="margin:0">Full settings after payment + 5 free adjusts, no ads.</p></div><div style="margin-top:12px;display:grid;gap:0;opacity:.45;filter:blur(3px);user-select:none">${rows.map(r=>`<div style="display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span>...</span></div>`).join('')}</div><button class="btn full" style="margin-top:12px" onclick="window.hefgeUnlock('prod_pro')">PAY PRO - ₦500 / $2.99</button><a class="btn btn-outline full" style="margin-top:10px" href="/regenerate.html">OLD SENSITIVITY NOT WORKING? REGENERATE - ₦200 / $1.99</a></div><p class="muted small" style="margin-top:10px">Pay once. Full settings in My Account after payment. If it feels wrong, use <a href="/adjust.html" style="color:var(--cyan)">Adjust Tool</a></p>` + breakdown;
+    return `<div class="panel" style="border-color:#00C2FF"><div><span class="badge">FREE - CONFIRM FREE UNLOCK</span><h3 style="margin:8px 0 2px">FREE (60s)</h3><p class="muted small" style="margin:0">All 6 numbers are blurred until you tap unlock. Free profile, no payment and no fake timer.</p></div><div id="freeRows" style="margin-top:12px;display:grid;gap:0">${blurred}</div><div id="freeAdBox" style="margin-top:14px;border:1px dashed #334155;padding:12px;text-align:center;background:#04070F"><p class="muted small" style="margin:0">Free profile. Ads may appear on public pages after AdSense approval.</p><p id="freeAdTimer" class="muted small" style="margin:8px 0 0">Tap unlock to show your free settings.</p></div><button class="btn full" id="freeWatchBtn" style="margin-top:12px" onclick="window.hefgeWatchAdForFree()">UNLOCK FREE SETTINGS</button><button class="btn btn-outline" id="dlFreeBtn" style="display:none;margin-top:10px">DOWNLOAD FREE SETTINGS (.txt)</button><p class="muted small" style="margin-top:8px">After ad + 60s timer, all 6 Free numbers unblur + Download appears. Each Adjust after that needs 1 more ad (60s).</p></div><div class="panel" style="margin-top:12px"><div><span class="badge">PRO - ₦500 / $2.99 - LOCKED</span><h3 style="margin:8px 0 2px">PRO - ₦500 / $2.99</h3><p class="muted small" style="margin:0">Full settings after payment + 5 free adjusts, no ads.</p></div><div style="margin-top:12px;display:grid;gap:0;opacity:.45;filter:blur(3px);user-select:none">${rows.map(r=>`<div style="display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--line)"><span><b>${r[0]}</b></span><span>...</span></div>`).join('')}</div><button class="btn full" style="margin-top:12px" onclick="window.hefgeUnlock('prod_pro')">PAY PRO - ₦500 / $2.99</button><a class="btn btn-outline full" style="margin-top:10px" href="/regenerate.html">OLD SENSITIVITY NOT WORKING? REGENERATE - ₦200 / $1.99</a></div><p class="muted small" style="margin-top:10px">Pay once. Full settings in My Account after payment. If it feels wrong, use <a href="/adjust.html" style="color:var(--cyan)">Adjust Tool</a></p>` + breakdown;
   }
   window.hefgeWatchAdForFree = function(){
     const btn=document.getElementById('freeWatchBtn'); const timer=document.getElementById('freeAdTimer');
@@ -840,16 +840,167 @@ function initAccount(){
 }
 function initAdmin(){
   const wrap=document.getElementById('adminContent'); if(!wrap) return;
+  const fmtDate=v=>v?String(v).replace('T',' ').slice(0,16):'not yet';
+  const fmtDay=v=>v?String(v).slice(0,10):'-';
+  const moneyN=k=>'₦'+((Number(k)||0)/100).toLocaleString();
+  const moneyUsd=c=>'$'+((Number(c)||0)/100).toFixed(2);
+  const orderMoney=x=>(x.payment_provider==='paypal'&&x.payment_amount_cents)?moneyUsd(x.payment_amount_cents):moneyN(x.price_kobo);
+  const statusClass=x=>x==='paid'?'paid':x==='pending'?'pending':'failed';
+  async function copyText(t,btn){ try{ await navigator.clipboard.writeText(t); if(btn){const old=btn.textContent; btn.textContent='COPIED ✓'; setTimeout(()=>btn.textContent=old,1400);} }catch(e){ prompt('Copy this:',t); } }
   if(!adminToken()){
-    wrap.innerHTML=`<section style="padding:10px 0"><div class="kicker">Admin</div><h1 style="font-size:32px">ADMIN LOGIN</h1><p class="muted">Owner and staff only. Customers use Sign In page.</p></section><div class="grid cols2"><div class="panel"><h3>SIGN IN AS ADMIN</h3><label>Admin Email</label><input id="aem"><label>Password</label><input id="apw" type="password"><button class="btn full" id="alogin" style="margin-top:14px">SIGN IN AS ADMIN</button><p id="amsg" class="muted small"></p></div><div class="panel"><h3>FIRST TIME? CREATE OWNER</h3><p class="muted small">Use ADMIN_SETUP_TOKEN.</p><label>Setup Token</label><input id="setupTok"><label>Owner Email</label><input id="oem"><label>Owner Password (min 12)</label><input id="opw" type="password"><button class="btn btn-outline full" id="setupBtn" style="margin-top:12px">CREATE OWNER ACCOUNT</button></div></div>`;
+    wrap.innerHTML=`<section style="padding:10px 0"><div class="kicker">Admin // Owner Only</div><h1 style="font-size:32px">ADMIN LOGIN</h1><p class="muted">Owner and staff only. Customers use the Sign In page.</p></section><div class="grid cols2"><div class="panel"><h3>SIGN IN AS ADMIN</h3><label>Admin Email</label><input id="aem" autocomplete="username"><label>Password</label><input id="apw" type="password" autocomplete="current-password"><button class="btn full" id="alogin" style="margin-top:14px">SIGN IN AS ADMIN</button><p id="amsg" class="muted small"></p></div><div class="panel"><h3>FIRST TIME? CREATE OWNER</h3><p class="muted small">Use ADMIN_SETUP_TOKEN.</p><label>Setup Token</label><input id="setupTok"><label>Owner Email</label><input id="oem"><label>Owner Password (min 12)</label><input id="opw" type="password"><button class="btn btn-outline full" id="setupBtn" style="margin-top:12px">CREATE OWNER ACCOUNT</button></div></div>`;
     document.getElementById('alogin').onclick=async()=>{ const r=await apiAdmin('/api/admin/login',{method:'POST', body:JSON.stringify({email:document.getElementById('aem').value, password:document.getElementById('apw').value})}); if(r.data.ok){ localStorage.setItem('hefge_admin_token', r.data.token); location.reload(); } else document.getElementById('amsg').textContent=r.data.error; };
     document.getElementById('setupBtn').onclick=async()=>{ const r=await apiAdmin('/api/admin/setup',{method:'POST', body:JSON.stringify({setup_token:document.getElementById('setupTok').value, email:document.getElementById('oem').value, password:document.getElementById('opw').value})}); if(r.data.ok){ localStorage.setItem('hefge_admin_token', r.data.token); location.reload(); } else document.getElementById('amsg').textContent=r.data.error; };
     return;
   }
-  wrap.innerHTML=`<section style="padding:10px 0"><div class="kicker">Admin // Owner Only</div><h1 style="font-size:32px">ADMIN DASHBOARD</h1></section><button class="btn btn-outline small" id="asignout">SIGN OUT</button><div id="ov" style="margin-top:16px">${skeleton(3)}</div><section class="section"><h2>Users // Last Seen</h2><div id="au">${skeleton(2)}</div></section><section class="section"><h2>Recent Orders</h2><div id="ao">${skeleton(2)}</div></section>`;
+  let overview=null, filter='all', query='';
+  function userCard(u){
+    const paid=Number(u.paid_count)||0, pending=Number(u.pending_count)||0;
+    const badge=paid?`<span class="status paid">${paid} PAID</span>`:pending?`<span class="status pending">${pending} PENDING</span>`:`<span class="status failed">NO ORDER</span>`;
+    return `<button type="button" class="admin-user-card" data-open-user="${esc(u.id)}">
+      <span class="admin-avatar">${esc(String(u.display_name||u.email||'?').slice(0,1).toUpperCase())}</span>
+      <span class="admin-user-main"><b>${esc(u.display_name||'No name')}</b><small>${esc(u.email)}</small><small>Last seen ${esc(fmtDate(u.last_seen_at))} · Joined ${esc(fmtDay(u.created_at))}</small></span>
+      <span class="admin-user-side">${badge}<small>${paid} paid / ${Number(u.orders_count)||0} orders</small><small>${moneyN(u.total_spent_kobo)}${Number(u.paypal_spent_cents)?' · '+moneyUsd(u.paypal_spent_cents):''}</small><b class="admin-view">VIEW PROFILE ›</b></span>
+    </button>`;
+  }
+  function renderUsers(){
+    const box=document.getElementById('au'); if(!box||!overview) return;
+    let users=(overview.users||[]).slice();
+    if(filter==='paid') users=users.filter(u=>Number(u.paid_count)>0);
+    if(filter==='pending') users=users.filter(u=>Number(u.pending_count)>0);
+    if(filter==='noorder') users=users.filter(u=>!(Number(u.orders_count)>0));
+    if(query){ const q=query.toLowerCase(); users=users.filter(u=>String(u.email||'').toLowerCase().includes(q)||String(u.display_name||'').toLowerCase().includes(q)); }
+    box.innerHTML=users.map(userCard).join('')||'<div class="empty"><p class="muted">No user matches this search.</p></div>';
+    box.querySelectorAll('[data-open-user]').forEach(b=>b.onclick=()=>openUser(b.getAttribute('data-open-user')));
+    const count=document.getElementById('adminUserCount'); if(count) count.textContent=users.length+' shown';
+  }
+  function renderDashboard(){
+    const o=overview;
+    wrap.innerHTML=`
+    <section class="admin-head"><div><div class="kicker">Admin // Owner Only</div><h1>ADMIN DASHBOARD</h1><p class="muted small">Tap any user to open their full profile, orders, device info and password reset.</p></div><button class="btn btn-outline small" id="asignout">SIGN OUT</button></section>
+    <div class="admin-stats">
+      <div class="admin-stat"><label>TOTAL REVENUE</label><b>${moneyN(o.total_revenue_kobo)}</b><small>Paystack paid</small></div>
+      <div class="admin-stat"><label>TODAY</label><b>${moneyN(o.today_revenue_kobo)}</b><small>Paid today</small></div>
+      <div class="admin-stat"><label>PAYPAL REVENUE</label><b>${moneyUsd(o.paypal_revenue_cents)}</b><small>International</small></div>
+      <div class="admin-stat"><label>CUSTOMERS</label><b>${o.total_customers||0}</b><small>Registered users</small></div>
+    </div>
+    <section class="section"><div class="admin-section-head"><h2>Users // Support</h2><span id="adminUserCount" class="muted small"></span></div>
+      <input id="adminSearch" class="admin-search" placeholder="Search name or email..." value="${esc(query)}" autocomplete="off">
+      <div class="admin-filters">
+        <button type="button" data-filter="all" class="${filter==='all'?'active':''}">ALL</button>
+        <button type="button" data-filter="paid" class="${filter==='paid'?'active':''}">PAID</button>
+        <button type="button" data-filter="pending" class="${filter==='pending'?'active':''}">PENDING</button>
+        <button type="button" data-filter="noorder" class="${filter==='noorder'?'active':''}">NO ORDER</button>
+      </div>
+      <div id="au"></div>
+    </section>
+    <section class="section"><h2>Recent Orders</h2><div id="ao">${(o.recent_orders||[]).map(x=>`<button type="button" class="admin-order-card" data-open-user="${esc(x.user_id||'')}"><span><b>${esc(x.product_name_snapshot||x.product_id||'Order')}</b><small>${esc(x.customer_email||'')}</small><small>${esc(fmtDate(x.created_at))}</small></span><span class="admin-user-side"><b>${orderMoney(x)}</b><span class="status ${statusClass(x.status)}">${esc(x.status)}</span><small>Tap for profile ›</small></span></button>`).join('')||'<div class="empty"><p class="muted">No orders yet.</p></div>'}</div></section>`;
+    document.getElementById('asignout').onclick=()=>{ localStorage.removeItem('hefge_admin_token'); location.reload(); };
+    document.getElementById('adminSearch').oninput=e=>{ query=e.target.value; renderUsers(); };
+    wrap.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{ filter=b.getAttribute('data-filter'); renderDashboard(); const inp=document.getElementById('adminSearch'); if(inp){inp.focus(); inp.setSelectionRange(inp.value.length,inp.value.length);} });
+    wrap.querySelectorAll('#ao [data-open-user]').forEach(b=>b.onclick=()=>{ const id=b.getAttribute('data-open-user'); if(id) openUser(id); });
+    renderUsers();
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  function settingGrid(settings){
+    const s=(settings&&settings.settings)?settings.settings:(settings||{});
+    const rows=[['GENERAL',s.general],['RED DOT',s.red_dot],['2X SCOPE',s.scope_2x],['4X SCOPE',s.scope_4x],['SNIPER',s.sniper],['FREE LOOK',s.free_look]].filter(r=>r[1]!==undefined&&r[1]!==null&&r[1]!=='');
+    if(!rows.length) return '';
+    return `<div class="admin-setting-grid">${rows.map(r=>`<div><label>${r[0]}</label><b>${esc(r[1])}</b></div>`).join('')}</div>`;
+  }
+  function deviceLine(d){
+    d=d||{}; const n=d.native_scan||d.native||{};
+    const pairs=[
+      ['Phone',[d.brand||n.brand||n.manufacturer,d.model||d.phone||d.phone_model||n.model].filter(Boolean).join(' ')],
+      ['RAM',d.ram||d.ram_gb||n.totalRamGB],['Refresh',d.refresh_rate||d.refresh||n.refreshRate],
+      ['DPI',d.dpi||n.densityDpi],['Screen',d.screen_size||d.screen||n.screenInch],
+      ['Style',d.play_style||d.style],['Grip',d.grip],['Speed',d.speed||d.performance],
+      ['Problem',d.symptom||d.problem]
+    ].filter(p=>p[1]!==undefined&&p[1]!==null&&String(p[1]).trim()!=='');
+    return pairs.length?`<p class="muted small">${pairs.map(p=>`<b style="color:#fff">${p[0]}:</b> ${esc(p[1])}`).join(' · ')}</p>`:'';
+  }
+  async function openUser(id){
+    wrap.innerHTML=`<button class="btn btn-outline small" id="adminBack">‹ BACK TO USERS</button><div class="skeleton-card" style="margin-top:16px"><div class="skeleton tall"></div><p class="muted small">Loading user profile...</p></div>`;
+    document.getElementById('adminBack').onclick=renderDashboard;
+    const {data}=await apiAdmin('/api/admin/users/'+encodeURIComponent(id));
+    if(!data.ok){ wrap.innerHTML=`<button class="btn btn-outline small" id="adminBack">‹ BACK TO USERS</button><div class="notice" style="margin-top:16px"><b>Could not open profile</b><p class="muted">${esc(data.error||'Unknown error')}</p></div>`; document.getElementById('adminBack').onclick=renderDashboard; return; }
+    const u=data.user, sum=data.summary||{}, orders=data.orders||[], results=data.results||[];
+    const resultByOrder={}; results.forEach(r=>resultByOrder[r.order_id]=r);
+    wrap.innerHTML=`
+    <button class="btn btn-outline small" id="adminBack">‹ BACK TO USERS</button>
+    <section class="admin-profile-head">
+      <span class="admin-avatar big">${esc(String(u.display_name||u.email||'?').slice(0,1).toUpperCase())}</span>
+      <div><div class="kicker">User Profile // Support</div><h1>${esc(u.display_name||'No name')}</h1><p>${esc(u.email)}</p><p class="muted small">Last seen <b style="color:#fff">${esc(fmtDate(u.last_seen_at))}</b> · Joined ${esc(fmtDay(u.created_at))}</p></div>
+    </section>
+    <div class="admin-actions">
+      <button type="button" class="btn btn-outline small" id="copyEmail">COPY EMAIL</button>
+      <a class="btn btn-outline small" href="mailto:${esc(u.email)}">EMAIL USER</a>
+    </div>
+    <div class="admin-profile-grid">
+      <div class="admin-info"><label>PAID ORDERS</label><b>${sum.paid_count||0}</b></div>
+      <div class="admin-info"><label>ALL ORDERS</label><b>${sum.orders_count||0}</b></div>
+      <div class="admin-info"><label>PENDING</label><b>${sum.pending_count||0}</b></div>
+      <div class="admin-info"><label>CANCELLED</label><b>${sum.cancelled_count||0}</b></div>
+      <div class="admin-info"><label>TOTAL SPENT</label><b>${moneyN(sum.total_spent_kobo)}</b></div>
+      <div class="admin-info"><label>PAYPAL SPENT</label><b>${moneyUsd(sum.paypal_spent_cents)}</b></div>
+      <div class="admin-info"><label>SENSITIVITY RESULTS</label><b>${sum.results_count||0}</b></div>
+      <div class="admin-info"><label>LAST ORDER</label><b>${esc(fmtDay(sum.last_order_at))}</b></div>
+      <div class="admin-info wide"><label>USER ID</label><b class="admin-mono">${esc(u.id)}</b></div>
+      <div class="admin-info wide"><label>PASSWORD LAST RESET</label><b>${esc(u.password_changed_at?fmtDate(u.password_changed_at):'Never')}</b></div>
+    </div>
+    <section class="panel admin-reset-panel">
+      <div class="kicker">Forgotten Password</div>
+      <h2>RESET USER PASSWORD</h2>
+      <p class="muted small">Verify the person first: confirm this email and ask for their payment/order proof. After reset, their old sign-in sessions stop working. Send them the temporary password privately.</p>
+      <label>New temporary password (min 8)</label>
+      <input id="resetPassword" autocomplete="off" placeholder="Tap GENERATE or type a password">
+      <div class="admin-actions">
+        <button type="button" class="btn btn-outline small" id="genPassword">GENERATE</button>
+        <button type="button" class="btn btn-outline small" id="copyPassword">COPY PASSWORD</button>
+      </div>
+      <button type="button" class="btn full" id="doResetPassword" style="margin-top:12px">RESET PASSWORD FOR THIS USER</button>
+      <p id="resetMsg" class="muted small"></p>
+      <button type="button" class="btn btn-outline full" id="copyResetMessage" style="display:none">COPY MESSAGE TO SEND USER</button>
+    </section>
+    <section class="section"><h2>Orders // History</h2>
+      ${orders.map(x=>{ const r=resultByOrder[x.id]; return `<div class="admin-order-detail">
+        <div class="admin-order-top"><div><b>${esc(x.product_name_snapshot||x.product_id||'Order')}</b><p class="muted small">${esc(fmtDate(x.created_at))}${x.paid_at?' · Paid '+esc(fmtDate(x.paid_at)):''}</p></div><div class="admin-user-side"><b>${orderMoney(x)}</b><span class="status ${statusClass(x.status)}">${esc(x.status)}</span></div></div>
+        <p class="muted small">Provider: <b style="color:#fff">${esc(x.payment_provider||'paystack')}</b>${x.payment_reference?' · Ref: '+esc(x.payment_reference):''}${x.paypal_order_id?' · PayPal: '+esc(x.paypal_order_id):''}</p>
+        <p class="muted small admin-mono">Order ID: ${esc(x.id)}</p>
+        ${deviceLine(x.device_input)}
+        ${r?`<h3 style="margin:14px 0 8px">Sensitivity result</h3>${settingGrid(r.settings)}<p class="muted small">${esc(r.profile_name||'')} · Engine ${esc(r.engine_version||'')} · ${esc(fmtDate(r.created_at))}</p>`:(x.status==='paid'?'<p class="muted small">Paid, but no saved result found for this order.</p>':'')}
+        ${x.device_input&&Object.keys(x.device_input).length?`<details class="admin-details"><summary>View raw device/support data</summary><pre>${esc(JSON.stringify(x.device_input,null,2))}</pre></details>`:''}
+      </div>`; }).join('')||'<div class="empty"><p class="muted">This user has no orders yet.</p></div>'}
+    </section>`;
+    document.getElementById('adminBack').onclick=renderDashboard;
+    document.getElementById('copyEmail').onclick=e=>copyText(u.email,e.currentTarget);
+    const passInput=document.getElementById('resetPassword');
+    const gen=()=>{ const chars='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; let code=''; const arr=new Uint32Array(6); crypto.getRandomValues(arr); arr.forEach(n=>code+=chars[n%chars.length]); passInput.value='Hefge-'+code+'-'+Math.floor(10+Math.random()*90); };
+    gen();
+    document.getElementById('genPassword').onclick=gen;
+    document.getElementById('copyPassword').onclick=e=>copyText(passInput.value,e.currentTarget);
+    document.getElementById('doResetPassword').onclick=async e=>{
+      const np=passInput.value.trim(); const msg=document.getElementById('resetMsg');
+      if(np.length<8){ msg.textContent='Password must be at least 8 characters.'; return; }
+      if(!confirm('Reset password for '+u.email+'? Their old password and old sessions will stop working.')) return;
+      const btn=e.currentTarget; btn.disabled=true; btn.textContent='RESETTING...'; msg.textContent='';
+      const r=await apiAdmin('/api/admin/users/'+encodeURIComponent(u.id)+'/reset-password',{method:'POST',body:JSON.stringify({new_password:np})});
+      btn.disabled=false; btn.textContent='RESET PASSWORD FOR THIS USER';
+      if(!r.data.ok){ msg.textContent=r.data.error||'Reset failed.'; return; }
+      msg.innerHTML='<b style="color:var(--green)">Password reset successfully.</b> Send this temporary password to the user privately: <b style="color:#fff">'+esc(np)+'</b>';
+      const copyBtn=document.getElementById('copyResetMessage'); copyBtn.style.display='block';
+      copyBtn.onclick=ev=>copyText('Hello, your HEFGE password has been reset. Sign in with email: '+u.email+' Temporary password: '+np+' Website: https://freefiresensitivity.hefge.cloud/login.html Keep it private.',ev.currentTarget);
+    };
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  wrap.innerHTML=`<section class="admin-head"><div><div class="kicker">Admin // Owner Only</div><h1>ADMIN DASHBOARD</h1></div><button class="btn btn-outline small" id="asignout">SIGN OUT</button></section><div class="skeleton-card"><div class="skeleton tall"></div><p class="muted small">Loading users and orders...</p></div>`;
   document.getElementById('asignout').onclick=()=>{ localStorage.removeItem('hefge_admin_token'); location.reload(); };
-  apiAdmin('/api/admin/overview').then(({data})=>{ if(!data.ok){ document.getElementById('ov').textContent=data.error; return; } const o=data.overview; document.getElementById('ov').innerHTML=`<div class="stat-row"><div class="stat"><label>TOTAL REVENUE</label><b>N${(o.total_revenue_kobo/100).toLocaleString()}</b></div><div class="stat"><label>TODAY</label><b>N${(o.today_revenue_kobo/100).toLocaleString()}</b></div><div class="stat"><label>PAYPAL REVENUE</label><b>$${((o.paypal_revenue_cents||0)/100).toFixed(2)}</b></div><div class="stat"><label>CUSTOMERS</label><b>${o.total_customers}</b></div></div>`; document.getElementById('au').innerHTML=(o.users||[]).map(u=>`<div class="order-row"><div><b>${esc(u.email)}</b><p class="muted small">${esc(u.display_name||'')} · Joined ${esc((u.created_at||'').slice(0,10))} · Last seen <b style="color:#fff">${esc(u.last_seen_at?u.last_seen_at.replace('T',' ').slice(0,16):'not yet')}</b></p></div><div style="text-align:right"><div style="font-weight:800">${u.paid_count||0} paid / ${u.orders_count||0} orders</div><p class="muted small">Last order ${esc((u.last_order_at||'-').slice(0,10))}</p></div></div>`).join('')||'<div class="empty"><p class="muted">No users yet.</p></div>'; document.getElementById('ao').innerHTML=(o.recent_orders||[]).map(x=>`<div class="order-row"><div><b>${esc(x.product_name_snapshot)}</b><p class="muted small">${esc(x.customer_email)}</p></div><div style="text-align:right"><div style="font-weight:800">${x.payment_provider==='paypal'&&x.payment_amount_cents?'$'+(x.payment_amount_cents/100).toFixed(2):'N'+(x.price_kobo/100).toLocaleString()}</div><span class="status ${x.status==='paid'?'paid':x.status==='pending'?'pending':'failed'}">${esc(x.status)}</span></div></div>`).join('')||'<div class="empty"><p class="muted">No orders yet.</p></div>'; });
+  apiAdmin('/api/admin/overview').then(({data})=>{
+    if(!data.ok){ wrap.innerHTML=`<div class="notice"><b>Admin could not load</b><p class="muted">${esc(data.error||'Unknown error')}</p><button class="btn btn-outline small" id="asignout">SIGN OUT AND SIGN IN AGAIN</button></div>`; document.getElementById('asignout').onclick=()=>{localStorage.removeItem('hefge_admin_token');location.reload();}; return; }
+    overview=data.overview; renderDashboard();
+  });
 }
+
 function boot(){
   hefgeHandlePayPalReturn();
   updateAuthBtn();
