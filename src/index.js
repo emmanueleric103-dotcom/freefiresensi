@@ -37,7 +37,8 @@ export default {
       return Response.redirect(url.origin+cleanPath+url.search,301);
     }
     try{ const s = await serveStatic(request, env, url, path); if(s) return s; }catch(e){}
-    return new Response('<!doctype html><html><head><title>HEFGE - Loading</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="font-family:system-ui;background:#04070F;color:#fff;padding:24px"><h1>HEFGE Sensitivity Lab</h1><p>Worker is running, but static file not found for: '+path+'</p><p><a href="/" style="color:#00FF88">Go to Home</a> • <a href="/customize" style="color:#00FF88">Customize</a> • <a href="/api/health" style="color:#00FF88">Health check</a></p><p style="color:#888;font-size:13px">If you see this on every page, Cloudflare did not upload public/ — check Dashboard > Settings > Build > Root directory = EMPTY, then Retry deployment.</p></body></html>', {status:200, headers:{'Content-Type':'text/html; charset=utf-8'}});
+    const safePath = String(path).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>404 — Page Not Found | HEFGE Sensitivity Lab</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow"><link rel="stylesheet" href="/styles.css?v=35"></head><body><main class="wrap" style="padding:64px 18px;max-width:600px"><div class="panel"><div class="kicker">ERROR // 404</div><h1 style="font-size:36px;margin:10px 0">Page not found</h1><p class="muted">We could not find <code>'+safePath+'</code> on HEFGE Sensitivity Lab.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px"><a class="btn" href="/">Go to Home</a><a class="btn btn-outline" href="/customize">Customize Sensitivity</a><a class="btn btn-outline" href="/packages">Packages</a></div></div></main></body></html>', {status:404, headers:{'Content-Type':'text/html; charset=utf-8','X-Robots-Tag':'noindex, nofollow'}});
   }
 };
 function cors(){ return {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Authorization'}; }
@@ -483,7 +484,7 @@ function calcEngine(input, tier){
 // ===== v17: ONE PRICE LIST. Server decides price, never D1, never browser. =====
 // FREE = watch ad. PRO = ₦500. REGENERATE = ₦200. Standard/Basic removed.
 const HEFGE_PRODUCTS={
-  prod_free:{id:'prod_free',slug:'free',name:'FREE',description:'Watch 1 ad to unlock your calibrated profile.',price_kobo:0,features:['All 6 settings','Watch 1 ad (60s)','Adjust = 1 ad each']},
+  prod_free:{id:'prod_free',slug:'free',name:'FREE',description:'Instant free unlock for your calibrated profile. No payment, no timer.',price_kobo:0,features:['All 6 settings','Instant free unlock','Adjust Tool included free']},
   prod_pro:{id:'prod_pro',slug:'pro',name:'PRO',description:'Full sensitivity profile + DPI + HUD guide + 5 free adjusts. No ads. HUD code sold separately.',price_kobo:50000,price_usd:'1.00',price_usd_cents:100,features:['All 6 settings + DPI + HUD guide','5 free adjusts','No ads']},
   prod_regenerate:{id:'prod_regenerate',slug:'regenerate',name:'REGENERATE',description:'Fix old sensitivity that stopped working. Corrected from your current numbers.',price_kobo:20000,price_usd:'0.59',price_usd_cents:59,features:['Uses your old numbers','Fixes flying / body / shaking / slow','Saved in My Account']}, prod_hud_2:{id:'prod_hud_2',slug:'hud-2-finger',name:'2 FINGER HUD CODE',description:'HEFGE 2-finger Free Fire HUD share code. Unlocks 2-finger only.',price_kobo:50000,price_usd:'1.00',price_usd_cents:100,category:'hud',finger:'2',features:['2-finger HUD code only','Copy after payment','Saved to your account']}, prod_hud_3:{id:'prod_hud_3',slug:'hud-3-finger',name:'3 FINGER HUD CODE',description:'HEFGE 3-finger Free Fire HUD share code. Unlocks 3-finger only.',price_kobo:50000,price_usd:'1.00',price_usd_cents:100,category:'hud',finger:'3',features:['3-finger HUD code only','Copy after payment','Saved to your account']}, prod_hud_4:{id:'prod_hud_4',slug:'hud-4-finger',name:'4 FINGER HUD CODE',description:'HEFGE 4-finger claw Free Fire HUD share code. Unlocks 4-finger only.',price_kobo:50000,price_usd:'1.00',price_usd_cents:100,category:'hud',finger:'4',features:['4-finger HUD code only','Copy after payment','Saved to your account']}
 };
@@ -716,7 +717,7 @@ async function handleApi(request, env, url){
     const product_id=body.product_id||'prod_pro';
     const product=productFor(product_id);
     if(!product) return json({ok:false, error:'That package was removed. Choose FREE, PRO ₦500, REGENERATE ₦200, or HUD ₦500.'}, 400);
-    if(product.id==='prod_free') return json({ok:false, error:'FREE needs no payment. Watch 1 ad on Customize to unlock.'}, 400);
+    if(product.id==='prod_free') return json({ok:false, error:'FREE needs no payment. Unlock your settings instantly on the Customize page.'}, 400);
     await ensureProducts(env); await ensurePaymentColumns(env);
     if(product.category==='hud'){
       const hud=(await getHudCodes(env, user, true)).find(h=>h.finger===String(product.finger));
@@ -890,7 +891,8 @@ async function handleApi(request, env, url){
   }
   // --- ADMIN SETUP ---
   if(path==='/api/admin/setup' && method==='POST'){
-    if(body.setup_token !== getAdminToken(env)) return json({ok:false, error:'Invalid setup token'}, 401);
+    const adminTok=getAdminToken(env);
+    if(!adminTok || body.setup_token !== adminTok) return json({ok:false, error:'Invalid setup token'}, 401);
     const email=String(body.email||'').toLowerCase().trim();
     const ex=await env.DB.prepare('SELECT id FROM admin_users WHERE email=?').bind(email).first();
     if(ex) return json({ok:false, error:'Admin already exists'}, 400);
